@@ -292,7 +292,19 @@ The recipe does not reliably converge. On seed 2, aiming at that seed's own hole
 front) and at heavy loads closed the hole and fixed 20 kg (118 of 122), but opened a new hole at 38–39 N·s
 from the front, left 40 kg weak (83 of 148), and the policy first falls at 10 N·s on the diagonal under a
 10% estimate error; jobs 1 saved / 3 lost. Targeted data fixes the failures it is aimed at and can create
-new ones nearby, so audit-driven training is a loop that has to be run to a fixed point, not a single step.
+new ones nearby. A second round, aimed at the new hole (and loads), closed it and opened another (a single
+point at 57 N·s on the diagonal), while 30 kg fell back from 125 to 69 N·s:
+
+| Seed 2 | Holes | Front at 20 / 30 / 40 kg | Jobs: saved / lost |
+|---|---|---|---|
+| Plain DAgger | front 55–64.5 | 80 / 93 / 148 | 1 / 2 |
+| Round 1: its hole and heavy loads targeted | front 38–39 | 118 / 125 / 83 | 1 / 3 |
+| Round 2: the new hole and heavy loads | diagonal 57 | 118 / 69 / 83 | 1 / 4 |
+
+Each round retrains from scratch and aims only at the latest audit's holes, so earlier fixes are not
+protected; accumulating every failure found so far into the targeted set (as the quadruped lab's regression
+suite does) is the obvious next step. As it stands, audit-driven training here is whack-a-mole, and only a
+full re-audit after every round shows which mole came back up.
 **Under estimate errors the learned stepper is the fragile one**: a 10% underestimate or 2 cm of noise takes
 its first fall from 78 to around 20 N·s, while the analytic controller barely moves. **Here the shield
 helps**: falling back to the analytic step restores most of the 10% case (90 / 58 / 38) and some of the
@@ -363,8 +375,10 @@ is enough for a protective stop or a controlled-fall behaviour (hazard H1/H6's m
 
 - Retrain the learned stepper on the delayed, estimated state the analytic controller sees (it now reads
   the true current centre-of-mass state), then repeat every learned-versus-analytic comparison.
-- Search for holes in learned policies directly (dense grids near the envelope, or a falsification search),
-  since neither bisection nor a coarse grid can certify a non-monotonic success set.
+- Accumulate every hole and weak spot found so far into the targeted DAgger data (a regression suite for
+  imitation), and iterate to a fixed point instead of chasing the latest audit.
+- Search for holes faster than a 0.5 N·s brute-force scan (a falsification search), since neither bisection
+  nor a coarse grid can certify a non-monotonic success set.
 - A pendulum-on-wheels model for two-wheeled self-balancing robots.
 - Arm motion during a task (a moving centre of mass), not just a static reach, and the lean-back a real
   controller uses to carry a load far out.

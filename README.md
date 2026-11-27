@@ -84,7 +84,9 @@ and the browser lab at `/humanoid`):
     91 N·s from the rear but falls between 30.5 and 36, and 11 of the 12 learned policies that step have
     such holes (only one seed is clean). Aiming DAgger data at the holes (`--focus-holes`) closed them all,
     and the re-run audit showed it reopened the 20 kg payload weakness. Targeting both (`--focus-mix`) gave
-    no holes, no lost shifts and analytic-level robustness to a 10% estimate error, but a new gap at 30 kg.
+    no holes, no lost shifts and analytic-level robustness to a 10% estimate error, but a new gap at 30 kg;
+    on another seed two rounds of it each closed one hole and opened another. Whack-a-mole, caught only
+    because the whole audit re-runs every time.
   - *What the job audit misses*: three seeds of the published recipe agree on envelope and job odds, but two
     of them keep only 79–80 of the expert's 122 N·s front with a 20 kg load, inside the training range; the
     750 sampled shifts rarely pair a heavy load with a near-limit front shove, the payload sweep caught it.
