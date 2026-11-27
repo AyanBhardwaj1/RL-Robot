@@ -138,6 +138,7 @@ class RLConfig:
     mode: str = "residual"
     start_scale: float = 1.0  # first shove size relative to the analytic breaking point
     min_scale: float = 0.7
+    touchdown_cost: float = 0.0  # per metre between the landed foot and the capture point at touchdown (dense shaping)
     init_log_std: float = -0.7  # exploration noise at the start, in normalised action units (x MAX_RESIDUAL metres)
 
 
@@ -198,15 +199,19 @@ def _episode(policy: StepPolicy, rng: np.random.Generator, cur: Curriculum, cfg:
         logp_l.append(float(-0.5 * np.sum(((a - mu) / std) ** 2 + 2 * policy.log_std + LOG2PI)))
         return policy.residual(a, obs)
 
-    r = recover(impulse, deg, robot, cond, stepper=stepper)
+    misses: list[float] = []
+    r = recover(impulse, deg, robot, cond, stepper=stepper,
+                on_touchdown=lambda e: misses.append(float(np.linalg.norm(e))))
     cur.update(deg, r.recovered)
     if not obs_l:
         return [], r.recovered
     final = (1.0 if r.recovered else -1.0) - cfg.step_cost * len(obs_l)
+    # dense shaping: each step is also scored by how far the capture point ended up from the foot it placed
+    step_r = [-cfg.touchdown_cost * min(misses[i], 1.0) if i < len(misses) else 0.0 for i in range(len(obs_l))]
     out = []
     for i, (o, a, lp) in enumerate(zip(obs_l, act_l, logp_l)):
         shaped = -cfg.residual_cost * float(np.mean(np.clip(a, -1, 1) ** 2))
-        ret = final + shaped  # undiscounted: the episode is at most a few decisions long
+        ret = final + shaped + sum(step_r[i:])  # undiscounted return from this decision on (a few decisions at most)
         out.append((o, np.concatenate([o, priv]), a, lp, ret, i == len(obs_l) - 1))
     return out, r.recovered
 

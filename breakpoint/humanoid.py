@@ -129,7 +129,7 @@ def _ticks(latency_s: float) -> int:
 
 
 def recover(impulse: float, direction_deg: float, robot: Humanoid = Humanoid(), cond: Conditions = Conditions(),
-            record: bool = False, horizon_s: float = 5.0, stepper=None) -> Recovery:
+            record: bool = False, horizon_s: float = 5.0, stepper=None, on_touchdown=None) -> Recovery:
     """Simulate a CoM impulse (N·s) and the capture-point stepping controller.
 
     The robot starts in double support; the push lands on the CoM. The controller:
@@ -212,7 +212,7 @@ def recover(impulse: float, direction_deg: float, robot: Humanoid = Humanoid(), 
             # slip if the same shove would have been recovered on a floor with ample grip.
             if cond.friction < GRIPPY:
                 grippy = recover(impulse, direction_deg, robot, replace(cond, friction=GRIPPY), horizon_s=horizon_s,
-                                 stepper=stepper)
+                                 stepper=stepper)  # (the counterfactual reports no touchdowns)
                 if not grippy.recovered:  # the cause comes first; the event (steps, time) is this run's slip
                     rec.reason = f"{grippy.reason}: the foot slipped first, {t:.2f} s after the shove; ample grip would not have saved it"
             break
@@ -254,6 +254,8 @@ def recover(impulse: float, direction_deg: float, robot: Humanoid = Humanoid(), 
             planned = None
             double_support = False
             steps += 1
+            if on_touchdown is not None:  # where the capture point actually is when the foot lands (a training signal)
+                on_touchdown(xi - stance)
             if record:
                 rec.footsteps.append((round(t, 3), round(float(stance[0]), 4), round(float(stance[1]), 4), steps % 2))
         # integrate LIP (semi-implicit Euler)

@@ -128,6 +128,9 @@ def main(out: Path | None = None, replays: bool = True) -> int:
         from breakpoint.humanoid_rl import StepPolicy
 
         (data / "stepper.json").write_text(json.dumps(StepPolicy.load(stepper).to_json(), separators=(",", ":")))
+    fall = ROOT / "runs" / "humanoid" / "fall_predict.json"
+    if fall.is_file():
+        shutil.copy2(fall, data / "fall_predict.json")
     rl_eval = ROOT / "runs" / "humanoid" / "rl" / "evaluation.json"
     if rl_eval.is_file():
         shutil.copy2(rl_eval, data / "rl.json")

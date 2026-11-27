@@ -139,6 +139,10 @@
     }
     ctx.fillStyle = COLORS.com; ctx.font = "600 20px Schibsted Grotesk, sans-serif"; ctx.textAlign = "left"; ctx.textBaseline = "top";
     ctx.fillText(`t ${t.toFixed(2)} s`, 18, 16);
+    if (res.alarm != null && t >= res.alarm) { // the fall predictor's alarm, from the moment it fires
+      ctx.fillStyle = "#ffb08a"; ctx.font = "800 20px Schibsted Grotesk, sans-serif"; ctx.textAlign = "right";
+      ctx.fillText(`Fall predicted at ${res.alarm.toFixed(2)} s`, W - 18, 16);
+    }
   }
 
   function originFor(res) {
@@ -178,15 +182,41 @@
     return [r.reason.startsWith("blocked") ? "Blocked" : "Fell", `${n0.format(imp)} N·s from the ${side}. ${reason}.`];
   }
 
+  // ---------- live fall prediction (python -m breakpoint fall-predict): biped only ----------
+  let fallModel = null;
+  fetch("/assets/data/fall_predict.json").then((r) => (r.ok ? r.json() : null)).then((d) => { if (d && d.model) fallModel = d.model; }).catch(() => {});
+  // first time the learned predictor raises an alarm (same features as fall_predict.py), or null
+  function firstAlarm(r) {
+    if (!fallModel || onWheels() || !r.com.length || fallModel.threshold == null) return null;
+    const w = Math.sqrt(9.81 / H.effective(H.BIPED, Object.assign({}, H.CONDITIONS, cond())).z);
+    let prev = null;
+    for (let i = 0; i < r.com.length; i++) {
+      const [t, cx, cy] = r.com[i], [, px, py] = r.capture[i];
+      const feet = r.footsteps.filter((f) => f[0] <= t + 1e-9);
+      const [sx, sy] = feet.length ? [feet[feet.length - 1][1], feet[feet.length - 1][2]] : [0, 0];
+      const dx = px - sx, dy = py - sy;
+      const speed = prev ? Math.hypot(px - prev[0], py - prev[1]) / 0.02 : 0;
+      prev = [px, py];
+      const x = [Math.abs(dx), Math.abs(dy), Math.hypot(dx, dy), Math.abs(cx - sx), Math.abs(cy - sy), speed / w, feet.length, t];
+      let s = fallModel.b;
+      x.forEach((v, k) => { s += ((v - fallModel.mean[k]) / fallModel.std[k]) * fallModel.w[k]; });
+      if (1 / (1 + Math.exp(-s)) >= fallModel.threshold) return t;
+    }
+    return null;
+  }
+
   function shove(dir) {
     const imp = +$("#imp").value;
     last.dir = dir;
     writeUrl();
     const r = H.recover(body(), imp, dir, cond(), true);
     last.result = r;
+    r.alarm = firstAlarm(r);
     const [word, why] = describe(r, dir, imp);
     $("#h-verdict").textContent = word;
-    $("#h-why").textContent = why;
+    $("#h-why").textContent = r.alarm == null ? why
+      : r.recovered ? `${why} (The fall predictor raised a false alarm at ${r.alarm.toFixed(2)} s.)`
+        : `${why} The fall predictor called it at ${r.alarm.toFixed(2)} s, ${n0.format(Math.max(0, r.time_s - r.alarm) * 1000)} ms before the fall.`;
     $(".hum-result").classList.toggle("fail", !r.recovered);
     play(r);
   }

@@ -56,6 +56,50 @@ nothing about the smoothness at chunk boundaries that real-time chunking also fi
 **Teleoperation lag** is the same mechanism with a human in the loop; `python -m breakpoint episodes`
 tags recorded demonstrations whose lag or near-falls would teach a policy the wrong thing.
 
+## Learning to step: reinforcement learning for the humanoid
+
+`python -m breakpoint humanoid-rl` trains a stepping policy with PPO (numpy, the same MLP and Adam as the
+quadruped lab) using the current recipe for learned humanoid balance:
+
+- **Residual on an analytic controller.** The policy adds a correction to the capture-point footstep
+  (Missura and Behnke 2014 found an analytic initialisation helps learned foot placement; Egle et al. 2024
+  use RL to adapt a model-based step planner). Leg and lateral reach still clip the result, so it cannot
+  command an impossible step.
+- **Asymmetric actor-critic.** The actor sees what a robot can measure; the critic also sees privileged
+  simulation facts (payload, friction, lag, strength, slope, the shove), as in recent sim-to-real
+  humanoid work ([arXiv:2603.08619](https://arxiv.org/pdf/2603.08619), [arXiv:2509.12858](https://arxiv.org/pdf/2509.12858)).
+- **Domain randomisation** from the job profiles, and an **adaptive, adversarial curriculum**: shove size
+  follows a moving average of success and an adversary favours the directions the policy handles worst
+  ([arXiv:2404.14405](https://arxiv.org/pdf/2404.14405.pdf), [arXiv:2510.13358](https://arxiv.org/html/2510.13358)).
+
+**Finding: in this model the residual has nothing to win, and the audit proves it.** Two residual runs
+(12,800 episodes each, different noise and learning rates) learned corrections of 1–2.5 cm that flip
+none of 750 paired job shifts (0 fixed, 0 broken). The reason is physical: on a side shove every step
+already lands at the 40 cm lateral-reach limit, and a fixed overshoot or earlier stepping changes nothing
+(checked by hand). The limits come from reach and the three-step budget, which no footstep decision can
+beat. Learned balancers in the literature beat capture-point limits by 11–20% ([Yu et al., arXiv:1809.02074](https://arxiv.org/pdf/1809.02074))
+because they use whole-body effects (hip strategy, arm swing, angular momentum) that a point-mass pendulum
+does not have. Adding those is the way to give a learned policy something to learn.
+
+## Predicting falls
+
+`python -m breakpoint fall-predict` trains a logistic fall predictor on simulated recoveries from every
+job (features a robot could estimate: centre of mass and capture point relative to the support foot,
+capture-point speed, steps, time since the shove) and compares it with a hand-written rule (alarm when the
+capture point is far from the support foot). Held out, 200 episodes, 81 falls:
+
+| False alarms at most | Capture-point rule | Learned |
+|---|---|---|
+| 1% | catches 83%, median lead 356 ms | catches 91%, median lead 507 ms |
+| 5% | 83%, 380 ms | 94%, 539 ms |
+| 10% | 89%, 428 ms | 95%, 590 ms |
+
+Earlier warning costs false alarms, the trade-off Kalyanakrishnan and Goswami formalised
+([AAAI 2010](https://ojs.aaai.org/index.php/AAAI/article/view/18815)). For scale, a recent GRU predictor on a
+real humanoid reports about 410 ms of lead time below 0.1% false alarms ([SafeFall, arXiv:2511.18509](https://arxiv.org/pdf/2511.18509));
+this is a far simpler simulated problem, so the numbers compare predictors here, not robots. Half a second
+is enough for a protective stop or a controlled-fall behaviour (hazard H1/H6's mitigation).
+
 ## Next
 
 - A pendulum-on-wheels model for two-wheeled self-balancing robots.

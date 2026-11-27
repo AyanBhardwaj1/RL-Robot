@@ -136,6 +136,9 @@ def compare(episodes_per_job: int = 120, seed: int = 0) -> dict:
            "budgets": {}}
     for far in (0.01, 0.05, 0.10):
         out["budgets"][f"{far:.0%}"] = {"rule": at_false_alarm(rule, far), "learned": at_false_alarm(learned, far)}
+    # everything the browser lab needs to run the predictor live (site/assets/humanoid-page.js)
+    out["model"] = {"w": model["w"].tolist(), "b": float(model["b"]), "mean": model["mean"].tolist(),
+                    "std": model["std"].tolist(), "threshold": out["budgets"]["1%"]["learned"].get("threshold")}
     return out
 
 
