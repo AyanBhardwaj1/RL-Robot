@@ -144,6 +144,9 @@ class RLConfig:
     hip_torque: float = 120.0  # N·m the robot gets in "hip" mode
     touchdown_cost: float = 0.0  # per metre between the landed foot and the capture point at touchdown (dense shaping)
     init_log_std: float = -0.7  # exploration noise at the start, in normalised action units (x MAX_RESIDUAL metres)
+    # Keep the actor's input normalisation fixed (fine-tuning a pre-trained policy: re-fitting the statistics on
+    # the new state distribution silently changes what the network sees, which alone wrecks a cloned stepper)
+    freeze_obs_norm: bool = False
 
 
 class Curriculum:
@@ -293,7 +296,8 @@ def train(cfg: RLConfig = RLConfig(), robot: Humanoid = Humanoid(), log=print, p
         act = np.array([b[2] for b in batch])
         old_lp = np.array([b[3] for b in batch])
         ret = np.array([b[4] for b in batch])
-        policy.obs_norm.update(obs)
+        if not cfg.freeze_obs_norm:
+            policy.obs_norm.update(obs)
         policy.crit_norm.update(cobs)
         on, cn = policy.obs_norm(obs), policy.crit_norm(cobs)
         adv = ret - policy.critic(cn)[:, 0]
@@ -363,6 +367,11 @@ def evaluate(policy: StepPolicy, trials: int = 150, robot: Humanoid = Humanoid()
     return out
 
 
+def fdl(e: dict) -> str:
+    """Front / diagonal / side breaking points, for the text reports."""
+    return f"{e['front']:4.0f} / {e['front-left']:3.0f} / {e['left']:3.0f}"
+
+
 def to_text(ev: dict) -> str:
     a, l_ = ev["envelope"]["analytic"], ev["envelope"]["learned"]
     what = {"residual": "residual stepping", "scratch": "stepping (no analytic step)", "hip": "hip strategy"}
@@ -378,18 +387,16 @@ def to_text(ev: dict) -> str:
                      f"(+{r['fixed']} / -{r['broken']})")
     if "attack" in ev:
         at = ev["attack"]
-        lines += ["", (f"  observation errors (front / side N·s; the analytic controller holds {at['analytic']['front']:.0f} / "
-                       f"{at['analytic']['left']:.0f} whatever the error)")]
+        lines += ["", (f"  errors in the network's inputs (front / diagonal / side N·s; the analytic controller, which reads "
+                       f"the clean estimate, holds {fdl(at['analytic'])})")]
         for r in at["rows"]:
-            lines.append(f"    ±{r['eps']:.2f}   random {r['random']['front']:5.0f} / {r['random']['left']:3.0f}   "
-                         f"adversarial {r['adversarial']['front']:5.0f} / {r['adversarial']['left']:3.0f}")
+            lines.append(f"    ±{r['eps']:.2f}   random {fdl(r['random'])}   adversarial {fdl(r['adversarial'])}")
     if "shield" in ev:
         sh = ev["shield"]
         e, sj, at = sh["envelope"], sh["jobs"], sh["attack"]
         lines += ["", (f"  shielded (analytic fallback beyond {sh['tolerance_m'] * 100:.0f} cm): learned authority "
-                      f"{sh['authority']:.1%} of job footsteps, envelope {e['front']:.0f} / {e['left']:.0f} N·s, "
-                      f"jobs +{sj['fixed']} / -{sj['broken']}, adversarial ±{at['eps']:.2f}: "
-                       f"{at['adversarial']['front']:.0f} / {at['adversarial']['left']:.0f} N·s")]
+                       f"{sh['authority']:.1%} of job footsteps, envelope {fdl(e)} N·s, jobs +{sj['fixed']} / "
+                       f"-{sj['broken']}, adversarial ±{at['eps']:.2f}: {fdl(at['adversarial'])}, random {fdl(at['random'])}")]
     if "ood" in ev:
         lines += ["", "  out of the training range (front / side N·s; * = outside it): analytic | learned | shielded"]
         for axis, rows in ev["ood"].items():

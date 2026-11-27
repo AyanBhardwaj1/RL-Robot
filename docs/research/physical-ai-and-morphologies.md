@@ -103,7 +103,7 @@ decisions), but sparse survive-or-fall reward is simply a weak signal for where 
 **Why reward alone fails here: the target is tiny.** Taking one fixed footstep on every recovery, from a
 grid over the whole 55 cm reach (1,517 candidate footsteps), only 2.7% of them save a 37 N·s shove from
 the front (40% of the analytic limit), 0.9% save one at 70%, 2.0% a side shove at 90%, and 0.3% a diagonal
-shove at 70% (`breakpoint.humanoid_rl.footstep_basin`). That is a target about 9 cm across. The policy explores with Gaussian noise of about 22 cm
+shove at 70% (`breakpoint.humanoid_rl.footstep_basin`). That is a target about 9 cm across. The policy explores with Gaussian noise of 27 cm at the start (14–19 cm by the end)
 around wherever it currently steps, starting in place, and a fall says nothing about which way the target
 lies, so the survive-or-fall signal almost never points anywhere. A dense reward on where the capture point
 ends up should point the way, but in the run above it did not help either. A teacher does help: it
@@ -187,7 +187,9 @@ The torso swing moves the point the ground force acts through, so friction limit
 swing so that point stays inside the friction cone. An independent review caught an earlier version that
 applied the cap before the swing, which let a 120 N·m swing "save" side shoves on a 0.3-friction floor while
 needing 1.34 times the available grip; the envelopes above, at friction 0.8, never came near the limit and
-are unchanged (the hip policy was retrained after the fix and reproduces them).
+are unchanged (the hip policy was retrained after the fix and reproduces them). One modelling shortcut remains:
+the swing's timing assumes full torque, so when friction caps the push the brake that follows is not exactly
+consistent torso motion.
 
 ## Predicting falls
 
@@ -209,8 +211,9 @@ false alarm with probability at most a. Measured on the untouched test set:
 | 5% | 4.9%, 84%, 390 ms | 3.7%, 96%, 570 ms |
 | 10% | 13.4%, 96%, 512 ms | 11.0%, 96%, 610 ms |
 
-The guarantee is on average over calibration draws, so one test set can land a little above it (1 and 11
-false alarms in 82 recovered test episodes, against budgets of 1% and 10%). The lab ships the 1% threshold.
+The guarantee is on average over calibration draws, so one test set can land a little above it (the learned
+predictor raised 1 and 9 false alarms in 82 recovered test episodes against budgets of 1% and 10%; the rule
+raised 11 at 10%). The lab ships the learned predictor's 1% threshold.
 
 Earlier warning costs false alarms, the trade-off Kalyanakrishnan and Goswami formalised
 ([AAAI 2010](https://ojs.aaai.org/index.php/AAAI/article/view/18815)). For scale, a recent GRU predictor on a

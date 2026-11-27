@@ -200,3 +200,13 @@ def test_footstep_basin_is_small_but_nonempty():
 
     b = footstep_basin("front", 0.4, grid=21)
     assert 0 < b["saving"] < 0.1 * b["footsteps"]
+
+
+def test_fine_tuning_can_keep_the_input_normalisation_fixed():
+    from breakpoint.humanoid_rl import RLConfig, StepPolicy, train
+
+    pol = StepPolicy(seed=0, mode="scratch")
+    pol.obs_norm.update(np.random.default_rng(0).standard_normal((30, 10)))
+    mean, count = pol.obs_norm.mean.copy(), pol.obs_norm.count
+    train(RLConfig(iterations=1, episodes_per_iter=4, mode="scratch", freeze_obs_norm=True), policy=pol, log=lambda *_: None)
+    assert pol.obs_norm.count == count and np.array_equal(pol.obs_norm.mean, mean)

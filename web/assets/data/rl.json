@@ -645,7 +645,8 @@
     0.357,
     0.369,
     0.373
-   ]
+   ],
+   "episodes_per_iteration": 128
   },
   "imitation": {
    "envelope": {
@@ -784,7 +785,8 @@
     0.752,
     0.749,
     0.778
-   ]
+   ],
+   "episodes_per_iteration": 128
   },
   "hip": {
    "envelope": {
@@ -903,7 +905,8 @@
     0.86,
     0.898,
     0.849
-   ]
+   ],
+   "episodes_per_iteration": 128
   }
  }
 }

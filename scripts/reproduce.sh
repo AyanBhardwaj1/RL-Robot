@@ -50,5 +50,13 @@ python -m breakpoint humanoid-rl --mode imitate --episodes 150 --dagger 4 --out 
 python -m breakpoint humanoid-rl --mode imitate --episodes 150 --dagger 4 --finetune 120 --out runs/humanoid/rl_imitate
 python -m breakpoint humanoid-rl --mode scratch --iterations 250 --seed 5 --out runs/humanoid/rl_scratch
 python -m breakpoint humanoid-rl --mode hip --iterations 100 --seed 3 --out runs/humanoid/rl_hip
+# supporting runs behind the research notes (not shown on the site): cloning without DAgger, network size,
+# adversarial training inside DAgger, and reward-only PPO with a dense touchdown reward
+python -m breakpoint humanoid-rl --mode imitate --episodes 150 --dagger 0 --out runs/humanoid/extra/clone_only
+for h in 8 16 32; do
+  python -m breakpoint humanoid-rl --mode imitate --episodes 150 --dagger 4 --hidden $h --out runs/humanoid/extra/imitate_h$h
+done
+python -m breakpoint humanoid-rl --mode imitate --episodes 150 --dagger 4 --adv-eps 0.02 --out runs/humanoid/extra/imitate_adv2
+python -m breakpoint humanoid-rl --mode scratch --iterations 250 --seed 5 --touchdown-cost 1.0 --out runs/humanoid/extra/scratch_dense
 python scripts/export_policy.py runs/humanoid/rl/stepper.npz runs/humanoid/rl/stepper.txt
 python -m breakpoint fall-predict --out runs/humanoid/fall_predict.json

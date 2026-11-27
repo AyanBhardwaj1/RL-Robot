@@ -1074,5 +1074,6 @@
    ]
   }
  ],
+ "method": "rl",
  "episodes_per_iteration": 128
 }

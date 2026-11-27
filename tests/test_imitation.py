@@ -1,7 +1,7 @@
 import numpy as np
 
 from breakpoint.humanoid import Humanoid
-from breakpoint.humanoid_rl import MAX_STEP_ABS
+from breakpoint.humanoid_rl import MAX_STEP_ABS, reach_clip
 from breakpoint.imitation import _shoves, collect, fit, train
 
 
@@ -9,7 +9,9 @@ def test_expert_labels_are_the_analytic_footstep():
     rng = np.random.default_rng(0)
     xs, ys = collect(None, _shoves(rng, 10, Humanoid()), Humanoid())
     assert len(xs) == len(ys) > 0
-    assert np.allclose(ys, np.clip(xs[:, 8:10] / MAX_STEP_ABS, -1, 1))
+
+    # the label is the step the expert actually takes (length- then lateral-clipped), not a per-axis clip
+    assert np.allclose(ys, [reach_clip(x[8:10]) / MAX_STEP_ABS for x in xs])
 
 
 def test_cloned_policy_reproduces_the_expert_step():
@@ -18,8 +20,9 @@ def test_cloned_policy_reproduces_the_expert_step():
     assert hist[-1]["mse"] < 0.02
     xs, _ = collect(None, _shoves(np.random.default_rng(9), 10, Humanoid()), Humanoid())
     act = pol.deterministic()
-    taken = np.array([x[8:10] + act(x) for x in xs])  # recover() adds the policy's output to the analytic step
-    expert = np.clip(xs[:, 8:10], -MAX_STEP_ABS, MAX_STEP_ABS)  # labels saturate where the analytic step is out of reach
+    taken = np.array([reach_clip(x[8:10] + act(x)) for x in xs])  # recover() adds it to the analytic step, then clips
+
+    expert = np.array([reach_clip(x[8:10]) for x in xs])  # the step the expert takes after the reach limits
     assert np.median(np.linalg.norm(taken - expert, axis=1)) < 0.05  # within 5 cm of the expert
 
 

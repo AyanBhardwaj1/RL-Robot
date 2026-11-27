@@ -144,7 +144,8 @@ def main(out: Path | None = None, replays: bool = True) -> int:
                                 "jobs_broken": ev["jobs"]["broken"], "p_value": ev["jobs"]["p_value"],
                                 "samples": max((h.get("samples", 0) for h in hist), default=0),
                                 "finetune_iterations": sum("iteration" in h for h in hist),
-                                "curve": [h["shove_scale"] for h in hist if "shove_scale" in h]}
+                                "curve": [h["shove_scale"] for h in hist if "shove_scale" in h],
+                                "episodes_per_iteration": e.get("episodes_per_iteration")}
         (data / "rl.json").write_text(json.dumps(rl, indent=1))
     levers = ROOT / "runs" / "humanoid" / "levers.json"
     if levers.is_file():

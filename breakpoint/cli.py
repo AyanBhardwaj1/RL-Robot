@@ -453,12 +453,14 @@ def cmd_humanoid_rl(a: argparse.Namespace) -> int:
         from .imitation import train as imitate
 
         print(f"Behaviour cloning from the capture-point controller, then {a.dagger} DAgger rounds")
-        policy, history = imitate(episodes=a.episodes * 8, dagger_rounds=a.dagger, seed=a.seed, adv_eps=a.adv_eps)
+        policy, history = imitate(episodes=a.episodes * 8, dagger_rounds=a.dagger, seed=a.seed, adv_eps=a.adv_eps,
+                                  hidden=a.hidden)
         if a.finetune:  # then PPO on reward, from the cloned policy, with little exploration noise
             print(f"PPO fine-tuning for {a.finetune} iterations")
             policy.log_std[:] = -1.6
             policy, ppo = train(RLConfig(iterations=a.finetune, episodes_per_iter=128, seed=a.seed + 7, mode="scratch",
-                                         lr=1e-4, start_scale=1.0, min_scale=0.7, residual_cost=0.0), policy=policy)
+                                         lr=1e-4, start_scale=1.0, min_scale=0.7, residual_cost=0.0,
+                                         freeze_obs_norm=True), policy=policy)
             history = [*history, *ppo]
         policy.save(out / "stepper.npz")
     else:
@@ -466,7 +468,8 @@ def cmd_humanoid_rl(a: argparse.Namespace) -> int:
               "(asymmetric actor-critic PPO, job-profile domain randomisation, per-direction adversarial curriculum)")
         cfg = {"residual": RLConfig(iterations=a.iterations, episodes_per_iter=a.episodes, seed=a.seed),
                "scratch": RLConfig(iterations=a.iterations, episodes_per_iter=a.episodes, seed=a.seed, mode="scratch",
-                                   lr=1e-3, start_scale=0.3, min_scale=0.2, residual_cost=0.0),
+                                   lr=1e-3, start_scale=0.3, min_scale=0.2, residual_cost=0.0,
+                                   touchdown_cost=a.touchdown_cost),
                "hip": RLConfig(iterations=a.iterations, episodes_per_iter=a.episodes, seed=a.seed, mode="hip", lr=1e-3,
                                residual_cost=0.0)}[a.mode]
         policy, history = train(cfg)
@@ -474,7 +477,9 @@ def cmd_humanoid_rl(a: argparse.Namespace) -> int:
     ev = evaluate(policy, trials=a.trials)
     print()
     print(to_text(ev))
-    save_eval(ev, history, out / "evaluation.json", episodes_per_iteration=a.episodes)
+    # episodes per PPO iteration actually used (imitation has none; its fine-tuning uses 128)
+    per_iter = (128 if a.finetune else None) if (a.mode == "imitate" and not a.policy) else a.episodes
+    save_eval(ev, history, out / "evaluation.json", episodes_per_iteration=per_iter)
     print(f"\nwrote {out / 'evaluation.json'}" + ("" if a.policy else f" and {out / 'stepper.npz'}"))
     return 0
 
@@ -659,6 +664,9 @@ def main(argv: list[str] | None = None) -> int:
     hr.add_argument("--adv-eps", type=float, default=0.0,
                     help="--mode imitate: adversarial training, adding states perturbed by up to this many m or m/s")
     hr.add_argument("--history", help="with --policy: the training history JSON to publish alongside the audit")
+    hr.add_argument("--hidden", type=int, default=64, help="--mode imitate: hidden units per layer")
+    hr.add_argument("--touchdown-cost", type=float, default=0.0,
+                    help="--mode scratch: dense reward, penalty per metre between the new foot and the capture point")
     hr.add_argument("--iterations", type=int, default=100)
     hr.add_argument("--episodes", type=int, default=128, help="episodes per PPO iteration")
     hr.add_argument("--seed", type=int, default=0)

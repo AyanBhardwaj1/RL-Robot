@@ -327,7 +327,7 @@
         + `<text class="lbl" x="${W - pad}" y="${ys(1) - 6}" text-anchor="end">analytic controller's limit</text>`
         + `<polyline class="curve" points="${pts}"></polyline>`
         + `<text class="lbl" x="${pad}" y="${Hh - 8}">iteration 1</text><text class="lbl" x="${W - pad}" y="${Hh - 8}" text-anchor="end">${hist.length}</text>`;
-      $("#rl-curve-cap").textContent = `${fromScratch ? "The reward-only (PPO from scratch) run, for comparison: shove size" : "Shove size"} the policy keeps up with, averaged over directions, relative to the analytic controller: ${hist[0].shove_scale.toFixed(2)} at the start, ${hist[hist.length - 1].shove_scale.toFixed(2)} after ${hist.length} iterations of ${n0.format(d.episodes_per_iteration || 128)} episodes.`;
+      $("#rl-curve-cap").textContent = `${fromScratch ? "The reward-only (PPO from scratch) run, for comparison: shove size" : "Shove size"} the policy keeps up with, averaged over directions, relative to the analytic controller: ${hist[0].shove_scale.toFixed(2)} at the start, ${hist[hist.length - 1].shove_scale.toFixed(2)} after ${hist.length} iterations of ${n0.format((fromScratch ? sc0.episodes_per_iteration : d.episodes_per_iteration) || 128)} episodes.`;
     }
     const td = (txt, cls) => { const c = document.createElement("td"); c.textContent = txt; if (cls) c.className = cls; return c; };
     const MODE = { residual: ["a correction to the capture-point footstep", "Learned residual (RL)"],
@@ -362,16 +362,16 @@
     if (at) {
       at.rows.forEach((r) => {
         const tr = document.createElement("tr");
-        const f = (x) => `${n0.format(x.front)} / ${n0.format(x.left)} N·s`;
+        const f = (x) => `${n0.format(x.front)} / ${n0.format(x["front-left"])} / ${n0.format(x.left)} N·s`;
         tr.append(td(r.eps ? `±${Math.round(r.eps * 100)} cm or cm/s` : "none"), td(f(r.random), "num"), td(f(r.adversarial), "num"));
         ta.appendChild(tr);
       });
-      $("#rl-attack-note").textContent = `The analytic controller does not read these inputs: ${n0.format(at.analytic.front)} / ${n0.format(at.analytic.left)} N·s whatever the error. Adversarial errors are chosen to shorten the learned step (Shi et al., RSS 2024).`;
+      $("#rl-attack-note").textContent = `Only the network's copy of the inputs is corrupted (centre of mass, velocity and the capture-point estimate); the analytic controller keeps reading the clean estimate and holds ${n0.format(at.analytic.front)} / ${n0.format(at.analytic["front-left"])} / ${n0.format(at.analytic.left)} N·s. A real sensor fault would corrupt both, so this measures how much the network amplifies an input error, not a fair head-to-head. Adversarial errors are chosen to shorten the learned step (Shi et al., RSS 2024).`;
     } else { $("#rl-attack").hidden = true; }
     const sh = ev.shield;
     if (sh) { // Simplex-style runtime assurance (humanoid_rl.shield_report)
-      const a = sh.attack.adversarial, e = sh.envelope;
-      $("#rl-shield").textContent = `A monitor compares each learned footstep with the analytic capture-point step the robot computes anyway, and hands control to the analytic step when they differ by more than ${Math.round(sh.tolerance_m * 100)} cm (the Simplex architecture). Behind it the learned policy chooses ${pct.format(sh.authority)} of footsteps on job shifts; the envelope is ${n0.format(e.front)} N·s front and ${n0.format(e.left)} N·s side; on jobs it saves ${shifts(sh.jobs.fixed)} and loses ${shifts(sh.jobs.broken)} against the analytic controller; and a ±${Math.round(sh.attack.eps * 100)} cm adversarial error leaves ${n0.format(a.front)} / ${n0.format(a.left)} N·s.`;
+      const a = sh.attack.adversarial, e = sh.envelope, fdl = (x) => `${n0.format(x.front)} / ${n0.format(x["front-left"])} / ${n0.format(x.left)} N·s`;
+      $("#rl-shield").textContent = `A monitor compares each learned footstep with the analytic capture-point step the robot computes anyway, and hands control to the analytic step when they differ by more than ${Math.round(sh.tolerance_m * 100)} cm (the Simplex architecture). Behind it the learned policy chooses ${pct.format(sh.authority)} of footsteps on job shifts; the envelope is ${fdl(e)} (front / diagonal / side); on jobs it saves ${shifts(sh.jobs.fixed)} and loses ${shifts(sh.jobs.broken)} against the analytic controller; and a ±${Math.round(sh.attack.eps * 100)} cm adversarial error in the network's inputs leaves ${fdl(a)}, against ${fdl(at.analytic)} for the analytic controller. The shield bounds how far an attacker can move a footstep (the tolerance), not what that costs: where ${Math.round(sh.tolerance_m * 100)} cm matters, it still costs. Its guarantee also assumes the analytic reference itself is not corrupted.`;
       $("#rl-shield").hidden = $("#rl-shield-title").hidden = $("#rl-try").hidden = false;
     }
     if (ev.ood) { // the same controllers as one condition leaves the domain-randomisation range

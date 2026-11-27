@@ -26,7 +26,7 @@ from __future__ import annotations
 import numpy as np
 
 from .humanoid import DIRECTIONS, JOBS, Conditions, Humanoid, breaking_point, recover
-from .humanoid_rl import ATTACKABLE, MAX_STEP_ABS, StepPolicy, fgsm_observation
+from .humanoid_rl import ATTACKABLE, MAX_STEP_ABS, StepPolicy, fgsm_observation, reach_clip
 from .nn import Adam
 
 
@@ -51,7 +51,7 @@ def collect(policy: StepPolicy | None, shoves, robot: Humanoid) -> tuple[np.ndar
 
     def stepper(obs: np.ndarray) -> np.ndarray:
         xs.append(obs.copy())
-        ys.append(np.clip(obs[8:10] / MAX_STEP_ABS, -1.0, 1.0))  # the expert's step, in the actor's units
+        ys.append(reach_clip(obs[8:10], robot) / MAX_STEP_ABS)  # the step the expert actually takes, in actor units
         return np.zeros(2) if policy is None else policy.deterministic()(obs)
 
     for imp, deg, cond in shoves:
