@@ -10,7 +10,8 @@
 
   const BIPED = { kind: "biped", mass_kg: 72, com_height: 0.95, foot_half_length: 0.11, foot_half_width: 0.05,
     stance_half_width: 0.11, max_step: 0.55, max_lateral_step: 0.40, min_swing: 0.32, max_steps: 3,
-    max_step_up: 0.18, ankle_torque: 150, swing_load_factor: 0.6 };
+    max_step_up: 0.18, ankle_torque: 150, swing_load_factor: 0.6,
+    hip_torque: 0, torso_inertia: 5.0, torso_max_angle: 0.4 }; // hip strategy off by default (humanoid.py)
   const WHEELED = { kind: "wheeled", mass_kg: 90, com_height: 1.0, half_length: 0.30, half_width: 0.24,
     max_accel: 2.5, max_speed: 1.5, reaction_s: 0.05, max_step_up: 0.025 };
   const WHEEL_LEGGED = Object.assign({}, WHEELED, { kind: "wheel-legged", mass_kg: 60, com_height: 0.85, half_length: 0.20,
@@ -59,6 +60,7 @@
     const ringX = new Array(lat).fill(p0x), ringY = new Array(lat).fill(p0y);
     let sumX = (eN - 1) * p0x, sumY = (eN - 1) * p0y;
     let tick = 0, swX = 0, swY = 0; // swX/swY: the loaded foot during the first swing
+    let hipDecided = false, hipT0 = null, hipDx = 0, hipDy = 0, hipAmp = 0, hipT1 = 0; // one torso swing per recovery
     let reason = "";
     let i = 0;
     let finished = false;
@@ -90,6 +92,10 @@
         const sr = Math.min(Math.max((-b2 + Math.sqrt(Math.max(b2 * b2 - 4 * a2 * c2, 0))) / (2 * a2), 0), 1);
         px = qx + sr * dx; py = qy + sr * dy;
       }
+      if (hipT0 !== null && t - hipT0 < 2 * hipT1) { // bang-bang torso swing shifts the centroidal moment pivot
+        const sign = t - hipT0 < hipT1 ? 1 : -1, k = sign * hipAmp * robot.hip_torque / (m * G);
+        px += k * hipDx; py += k * hipDy;
+      }
       if (lat) {
         const j = tick % lat;
         sumX = eDt * sumX + (eDt - 1) * px - eN * (eDt - 1) * ringX[j];
@@ -108,9 +114,20 @@
         }
         const e = Math.exp(w * swing);
         let dx = qx + (estX - qx) * e - sx, dy = qy + (estY - qy) * e - sy;
+        const obs = [x - sx, y - sy, vx, vy, estX - sx, estY - sy, steps, dbl ? 1 : 0, dx, dy];
+        if (robot.hip_torque > 0 && !hipDecided) { // the analytic rule throws the torso toward the capture point
+          hipDecided = true;
+          const ex = estX - px, ey = estY - py, en = Math.hypot(ex, ey) + 1e-12;
+          const h = typeof robot.hip === "function" ? robot.hip(obs) : [ex / en, ey / en];
+          const amp = Math.min(1, Math.hypot(h[0], h[1]));
+          if (amp > 0.05) {
+            hipT0 = t; hipDx = h[0] / Math.hypot(h[0], h[1]); hipDy = h[1] / Math.hypot(h[0], h[1]); hipAmp = amp;
+            hipT1 = Math.sqrt(robot.torso_max_angle * robot.torso_inertia / (amp * robot.hip_torque));
+          }
+        }
         if (typeof robot.stepper === "function") {
           // a learned residual on the analytic footstep (humanoid.py `stepper`); the limits below still clip it
-          const r = robot.stepper([x - sx, y - sy, vx, vy, estX - sx, estY - sy, steps, dbl ? 1 : 0, dx, dy]);
+          const r = robot.stepper(obs);
           dx += r[0]; dy += r[1];
         }
         const reach = norm(dx, dy);

@@ -146,3 +146,18 @@ def test_js_scratch_stepper_matches_python():
     js = json.loads(subprocess.run([shutil.which("node"), "-e", script], capture_output=True, text=True, timeout=30,
                                    check=True).stdout)
     assert np.allclose(js, [pol.deterministic()(np.array(o)).tolist() for o in obs], atol=1e-12)
+
+
+def test_js_hip_strategy_matches_python():
+    from dataclasses import replace
+
+    hip = replace(Humanoid(), hip_torque=120.0)
+    cases = [(47.0, -90.0, {}), (95.0, 180.0, {}), (60.0, 135.0, {"latency_s": 0.05, "payload_kg": 10.0}), (30.0, 0.0, {})]
+    calls = ",".join(f'H.recover({{kind: "biped", hip_torque: 120}}, {j}, {d}, {json.dumps(c)}, false)' for j, d, c in cases)
+    js = run_js(f"[{calls}]")
+    for (imp, deg, c), got in zip(cases, js):
+        py = recover(imp, deg, hip, Conditions(**c))
+        assert got["recovered"] == py.recovered and got["steps"] == py.steps, (imp, deg, c)
+        assert got["time_s"] == pytest.approx(py.time_s, abs=0.003)
+    assert run_js('H.breakingPoint({kind: "biped", hip_torque: 120}, -90, {}, 200, 10)') == pytest.approx(
+        breaking_point(-90.0, hip, iters=10), abs=0.05)

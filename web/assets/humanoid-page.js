@@ -25,6 +25,7 @@
     foot: (r) => ({ foot_half_length: r.foot_half_length + 0.02 }),
     reach: (r) => ({ max_step: r.max_step + 0.10 }),
     ankle: (r) => ({ ankle_torque: r.ankle_torque * 1.25 }),
+    hip: () => ({ hip_torque: 120 }), // pendulum plus flywheel: a torso swing shifts the centroidal moment pivot
   };
   // the learned residual stepping policy (python -m breakpoint humanoid-rl), loaded from stepper.json
   let learned = null;
@@ -361,7 +362,7 @@
   // ---------- design levers (from python -m breakpoint design) ----------
   // design.py lever keys -> the lab's lever toggles (only some levers have a toggle on the page)
   const LEVER_TOGGLES = { swing_time: ["swing"], lateral_reach: ["lateral"], foot_length: ["foot"], step_reach: ["reach"],
-    ankle_torque: ["ankle"], swing_and_lateral: ["swing", "lateral"] };
+    ankle_torque: ["ankle"], hip: ["hip"], swing_and_lateral: ["swing", "lateral"] };
   function leverLink(l) {
     const cell = document.createElement("td"), keys = LEVER_TOGGLES[l.key];
     if (!keys) return cell;
