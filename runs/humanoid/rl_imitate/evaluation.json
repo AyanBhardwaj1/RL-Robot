@@ -13,11 +13,11 @@
     "front-right": 62.7
    },
    "learned": {
-    "front": 63.72,
+    "front": 69.78,
     "front-left": 62.7,
     "left": 44.34,
-    "rear-left": 49.95,
-    "rear": 66.41,
+    "rear-left": 62.7,
+    "rear": 91.89,
     "rear-right": 62.7,
     "right": 44.34,
     "front-right": 62.7
@@ -38,38 +38,38 @@
    "jobs": {
     "line-side kitting": {
      "analytic_failure_rate": 0.02,
-     "learned_failure_rate": 0.02,
+     "learned_failure_rate": 0.0333,
      "fixed": 0,
-     "broken": 0
+     "broken": 2
     },
     "tote handling": {
      "analytic_failure_rate": 0.06,
-     "learned_failure_rate": 0.06,
+     "learned_failure_rate": 0.0733,
      "fixed": 0,
-     "broken": 0
+     "broken": 2
     },
     "trailer unloading": {
      "analytic_failure_rate": 0.1733,
-     "learned_failure_rate": 0.1867,
-     "fixed": 2,
-     "broken": 4
+     "learned_failure_rate": 0.16,
+     "fixed": 4,
+     "broken": 2
     },
     "home care": {
      "analytic_failure_rate": 0.0,
-     "learned_failure_rate": 0.0,
+     "learned_failure_rate": 0.02,
      "fixed": 0,
-     "broken": 0
+     "broken": 3
     },
     "teleoperated data collection": {
      "analytic_failure_rate": 0.0733,
-     "learned_failure_rate": 0.08,
+     "learned_failure_rate": 0.1067,
      "fixed": 0,
-     "broken": 1
+     "broken": 5
     }
    },
-   "fixed": 2,
-   "broken": 5,
-   "p_value": 0.4531
+   "fixed": 4,
+   "broken": 14,
+   "p_value": 0.0309
   },
   "attack": {
    "analytic": {
@@ -81,12 +81,12 @@
     {
      "eps": 0.0,
      "adversarial": {
-      "front": 63.67,
+      "front": 69.73,
       "left": 44.34,
       "front-left": 62.7
      },
      "random": {
-      "front": 63.67,
+      "front": 69.73,
       "left": 44.34,
       "front-left": 62.7
      }
@@ -99,7 +99,7 @@
       "front-left": 62.7
      },
      "random": {
-      "front": 59.57,
+      "front": 34.38,
       "left": 44.34,
       "front-left": 62.7
      }
@@ -108,11 +108,11 @@
      "eps": 0.05,
      "adversarial": {
       "front": 25.39,
-      "left": 44.34,
-      "front-left": 52.54
+      "left": 43.95,
+      "front-left": 42.38
      },
      "random": {
-      "front": 62.89,
+      "front": 53.71,
       "left": 44.34,
       "front-left": 62.7
      }
@@ -121,13 +121,13 @@
      "eps": 0.1,
      "adversarial": {
       "front": 25.39,
-      "left": 44.34,
+      "left": 36.91,
       "front-left": 35.94
      },
      "random": {
-      "front": 50.0,
-      "left": 43.75,
-      "front-left": 56.25
+      "front": 25.39,
+      "left": 38.87,
+      "front-left": 43.95
      }
     }
    ]
@@ -135,16 +135,16 @@
   "shield": {
    "tolerance_m": 0.1,
    "envelope": {
-    "front": 92.14,
+    "front": 88.09,
     "front-left": 62.7,
     "left": 44.34,
-    "rear-left": 49.95,
-    "rear": 92.38,
+    "rear-left": 62.7,
+    "rear": 91.89,
     "rear-right": 62.7,
     "right": 44.34,
     "front-right": 62.7
    },
-   "authority": 0.766,
+   "authority": 0.821,
    "jobs": {
     "trials_per_job": 150,
     "jobs": {
@@ -162,9 +162,9 @@
      },
      "trailer unloading": {
       "analytic_failure_rate": 0.1733,
-      "learned_failure_rate": 0.18,
+      "learned_failure_rate": 0.1733,
       "fixed": 0,
-      "broken": 1
+      "broken": 0
      },
      "home care": {
       "analytic_failure_rate": 0.0,
@@ -180,18 +180,18 @@
      }
     },
     "fixed": 0,
-    "broken": 1,
+    "broken": 0,
     "p_value": 1.0
    },
    "attack": {
     "eps": 0.02,
     "adversarial": {
-     "front": 91.21,
+     "front": 89.65,
      "left": 44.34,
      "front-left": 62.7
     },
     "random": {
-     "front": 91.8,
+     "front": 90.04,
      "left": 44.34,
      "front-left": 62.7
     }
@@ -207,11 +207,11 @@
       "left": 44.34
      },
      "learned": {
-      "front": 63.67,
+      "front": 69.73,
       "left": 44.34
      },
      "shielded": {
-      "front": 91.99,
+      "front": 88.09,
       "left": 44.34
      }
     },
@@ -223,12 +223,12 @@
       "left": 43.16
      },
      "learned": {
-      "front": 104.88,
-      "left": 41.8
+      "front": 98.05,
+      "left": 41.99
      },
      "shielded": {
-      "front": 106.25,
-      "left": 41.8
+      "front": 107.23,
+      "left": 41.99
      }
     },
     {
@@ -239,11 +239,11 @@
       "left": 46.68
      },
      "learned": {
-      "front": 118.75,
+      "front": 66.21,
       "left": 46.68
      },
      "shielded": {
-      "front": 121.29,
+      "front": 120.31,
       "left": 46.68
      }
     },
@@ -255,11 +255,11 @@
       "left": 51.56
      },
      "learned": {
-      "front": 132.42,
+      "front": 75.59,
       "left": 51.56
      },
      "shielded": {
-      "front": 135.74,
+      "front": 134.38,
       "left": 51.56
      }
     },
@@ -271,11 +271,11 @@
       "left": 37.3
      },
      "learned": {
-      "front": 83.01,
+      "front": 84.57,
       "left": 37.3
      },
      "shielded": {
-      "front": 148.44,
+      "front": 147.27,
       "left": 37.3
      }
     }
@@ -289,11 +289,11 @@
       "left": 44.34
      },
      "learned": {
-      "front": 63.67,
+      "front": 69.73,
       "left": 44.34
      },
      "shielded": {
-      "front": 91.99,
+      "front": 88.09,
       "left": 44.34
      }
     },
@@ -305,11 +305,11 @@
       "left": 44.34
      },
      "learned": {
-      "front": 63.67,
+      "front": 69.73,
       "left": 44.34
      },
      "shielded": {
-      "front": 91.99,
+      "front": 88.09,
       "left": 44.34
      }
     },
@@ -321,7 +321,7 @@
       "left": 36.91
      },
      "learned": {
-      "front": 63.67,
+      "front": 83.01,
       "left": 36.91
      },
      "shielded": {
@@ -337,7 +337,7 @@
       "left": 36.91
      },
      "learned": {
-      "front": 44.53,
+      "front": 45.7,
       "left": 36.91
      },
      "shielded": {
@@ -352,33 +352,33 @@
   {
    "round": 0,
    "samples": 1981,
-   "mse": 0.0015605423842499446
+   "mse": 0.0006839747801866867
   },
   {
    "round": 1,
-   "samples": 3074,
-   "mse": 0.0010660167424272665
+   "samples": 3053,
+   "mse": 0.0005433947312675905
   },
   {
    "round": 2,
-   "samples": 4063,
-   "mse": 0.0009264871044752911
+   "samples": 4050,
+   "mse": 0.0005064413562875582
   },
   {
    "round": 3,
-   "samples": 5072,
-   "mse": 0.0008263768553885932
+   "samples": 5077,
+   "mse": 0.00039568412558120097
   },
   {
    "round": 4,
-   "samples": 6048,
-   "mse": 0.0007672723726980233
+   "samples": 6051,
+   "mse": 0.0003498906896903777
   },
   {
    "iteration": 1,
-   "success": 0.352,
-   "shove_scale": 0.755,
-   "decisions": 241,
+   "success": 0.25,
+   "shove_scale": 0.765,
+   "decisions": 271,
    "std": [
     0.202,
     0.202
@@ -386,9 +386,9 @@
   },
   {
    "iteration": 2,
-   "success": 0.344,
-   "shove_scale": 0.721,
-   "decisions": 273,
+   "success": 0.352,
+   "shove_scale": 0.723,
+   "decisions": 254,
    "std": [
     0.202,
     0.202
@@ -396,48 +396,18 @@
   },
   {
    "iteration": 3,
-   "success": 0.469,
-   "shove_scale": 0.729,
-   "decisions": 251,
+   "success": 0.422,
+   "shove_scale": 0.703,
+   "decisions": 246,
    "std": [
     0.202,
-    0.202
+    0.201
    ]
   },
   {
    "iteration": 4,
-   "success": 0.578,
-   "shove_scale": 0.757,
-   "decisions": 218,
-   "std": [
-    0.201,
-    0.201
-   ]
-  },
-  {
-   "iteration": 5,
-   "success": 0.406,
-   "shove_scale": 0.81,
-   "decisions": 261,
-   "std": [
-    0.201,
-    0.201
-   ]
-  },
-  {
-   "iteration": 6,
-   "success": 0.359,
-   "shove_scale": 0.747,
-   "decisions": 281,
-   "std": [
-    0.201,
-    0.201
-   ]
-  },
-  {
-   "iteration": 7,
-   "success": 0.508,
-   "shove_scale": 0.744,
+   "success": 0.461,
+   "shove_scale": 0.731,
    "decisions": 235,
    "std": [
     0.201,
@@ -445,10 +415,40 @@
    ]
   },
   {
+   "iteration": 5,
+   "success": 0.422,
+   "shove_scale": 0.736,
+   "decisions": 246,
+   "std": [
+    0.201,
+    0.201
+   ]
+  },
+  {
+   "iteration": 6,
+   "success": 0.422,
+   "shove_scale": 0.713,
+   "decisions": 252,
+   "std": [
+    0.201,
+    0.201
+   ]
+  },
+  {
+   "iteration": 7,
+   "success": 0.398,
+   "shove_scale": 0.705,
+   "decisions": 240,
+   "std": [
+    0.201,
+    0.201
+   ]
+  },
+  {
    "iteration": 8,
-   "success": 0.5,
-   "shove_scale": 0.737,
-   "decisions": 236,
+   "success": 0.477,
+   "shove_scale": 0.724,
+   "decisions": 226,
    "std": [
     0.201,
     0.201
@@ -456,9 +456,9 @@
   },
   {
    "iteration": 9,
-   "success": 0.5,
-   "shove_scale": 0.75,
-   "decisions": 249,
+   "success": 0.391,
+   "shove_scale": 0.734,
+   "decisions": 265,
    "std": [
     0.201,
     0.201
@@ -466,29 +466,29 @@
   },
   {
    "iteration": 10,
-   "success": 0.375,
-   "shove_scale": 0.763,
-   "decisions": 270,
+   "success": 0.492,
+   "shove_scale": 0.734,
+   "decisions": 239,
    "std": [
-    0.2,
+    0.201,
     0.2
    ]
   },
   {
    "iteration": 11,
-   "success": 0.477,
-   "shove_scale": 0.746,
-   "decisions": 247,
+   "success": 0.414,
+   "shove_scale": 0.713,
+   "decisions": 251,
    "std": [
-    0.2,
+    0.201,
     0.2
    ]
   },
   {
    "iteration": 12,
-   "success": 0.453,
-   "shove_scale": 0.75,
-   "decisions": 244,
+   "success": 0.484,
+   "shove_scale": 0.722,
+   "decisions": 235,
    "std": [
     0.2,
     0.2
@@ -496,9 +496,9 @@
   },
   {
    "iteration": 13,
-   "success": 0.461,
-   "shove_scale": 0.727,
-   "decisions": 252,
+   "success": 0.469,
+   "shove_scale": 0.742,
+   "decisions": 240,
    "std": [
     0.2,
     0.2
@@ -506,9 +506,9 @@
   },
   {
    "iteration": 14,
-   "success": 0.453,
-   "shove_scale": 0.723,
-   "decisions": 270,
+   "success": 0.375,
+   "shove_scale": 0.728,
+   "decisions": 251,
    "std": [
     0.2,
     0.2
@@ -516,9 +516,9 @@
   },
   {
    "iteration": 15,
-   "success": 0.508,
-   "shove_scale": 0.767,
-   "decisions": 247,
+   "success": 0.453,
+   "shove_scale": 0.724,
+   "decisions": 255,
    "std": [
     0.2,
     0.2
@@ -526,9 +526,9 @@
   },
   {
    "iteration": 16,
-   "success": 0.391,
-   "shove_scale": 0.737,
-   "decisions": 244,
+   "success": 0.484,
+   "shove_scale": 0.764,
+   "decisions": 233,
    "std": [
     0.2,
     0.2
@@ -536,29 +536,29 @@
   },
   {
    "iteration": 17,
-   "success": 0.453,
-   "shove_scale": 0.728,
-   "decisions": 252,
+   "success": 0.398,
+   "shove_scale": 0.708,
+   "decisions": 261,
    "std": [
-    0.199,
-    0.199
+    0.2,
+    0.2
    ]
   },
   {
    "iteration": 18,
-   "success": 0.461,
-   "shove_scale": 0.758,
-   "decisions": 252,
+   "success": 0.438,
+   "shove_scale": 0.727,
+   "decisions": 240,
    "std": [
-    0.199,
-    0.199
+    0.2,
+    0.2
    ]
   },
   {
    "iteration": 19,
-   "success": 0.422,
-   "shove_scale": 0.762,
-   "decisions": 257,
+   "success": 0.438,
+   "shove_scale": 0.734,
+   "decisions": 256,
    "std": [
     0.199,
     0.199
@@ -566,9 +566,9 @@
   },
   {
    "iteration": 20,
-   "success": 0.445,
-   "shove_scale": 0.704,
-   "decisions": 253,
+   "success": 0.43,
+   "shove_scale": 0.722,
+   "decisions": 257,
    "std": [
     0.199,
     0.199
@@ -576,9 +576,9 @@
   },
   {
    "iteration": 21,
-   "success": 0.383,
-   "shove_scale": 0.729,
-   "decisions": 271,
+   "success": 0.469,
+   "shove_scale": 0.73,
+   "decisions": 250,
    "std": [
     0.199,
     0.199
@@ -586,9 +586,9 @@
   },
   {
    "iteration": 22,
-   "success": 0.445,
-   "shove_scale": 0.758,
-   "decisions": 232,
+   "success": 0.5,
+   "shove_scale": 0.745,
+   "decisions": 246,
    "std": [
     0.199,
     0.199
@@ -596,9 +596,9 @@
   },
   {
    "iteration": 23,
-   "success": 0.422,
-   "shove_scale": 0.734,
-   "decisions": 240,
+   "success": 0.438,
+   "shove_scale": 0.744,
+   "decisions": 268,
    "std": [
     0.199,
     0.199
@@ -607,8 +607,8 @@
   {
    "iteration": 24,
    "success": 0.469,
-   "shove_scale": 0.748,
-   "decisions": 240,
+   "shove_scale": 0.724,
+   "decisions": 237,
    "std": [
     0.199,
     0.199
@@ -616,29 +616,29 @@
   },
   {
    "iteration": 25,
-   "success": 0.422,
-   "shove_scale": 0.778,
-   "decisions": 248,
+   "success": 0.406,
+   "shove_scale": 0.764,
+   "decisions": 260,
    "std": [
-    0.199,
-    0.198
+    0.198,
+    0.199
    ]
   },
   {
    "iteration": 26,
-   "success": 0.453,
-   "shove_scale": 0.787,
-   "decisions": 247,
+   "success": 0.461,
+   "shove_scale": 0.762,
+   "decisions": 244,
    "std": [
     0.198,
-    0.198
+    0.199
    ]
   },
   {
    "iteration": 27,
-   "success": 0.484,
-   "shove_scale": 0.73,
-   "decisions": 259,
+   "success": 0.406,
+   "shove_scale": 0.717,
+   "decisions": 262,
    "std": [
     0.198,
     0.198
@@ -646,9 +646,9 @@
   },
   {
    "iteration": 28,
-   "success": 0.477,
-   "shove_scale": 0.725,
-   "decisions": 249,
+   "success": 0.508,
+   "shove_scale": 0.745,
+   "decisions": 234,
    "std": [
     0.198,
     0.198
@@ -656,7 +656,7 @@
   },
   {
    "iteration": 29,
-   "success": 0.461,
+   "success": 0.484,
    "shove_scale": 0.75,
    "decisions": 245,
    "std": [
@@ -666,7 +666,7 @@
   },
   {
    "iteration": 30,
-   "success": 0.477,
+   "success": 0.43,
    "shove_scale": 0.761,
    "decisions": 239,
    "std": [
@@ -676,9 +676,9 @@
   },
   {
    "iteration": 31,
-   "success": 0.43,
-   "shove_scale": 0.733,
-   "decisions": 253,
+   "success": 0.406,
+   "shove_scale": 0.737,
+   "decisions": 266,
    "std": [
     0.198,
     0.198
@@ -686,49 +686,49 @@
   },
   {
    "iteration": 32,
-   "success": 0.516,
-   "shove_scale": 0.748,
-   "decisions": 232,
+   "success": 0.43,
+   "shove_scale": 0.734,
+   "decisions": 250,
    "std": [
-    0.198,
+    0.197,
     0.198
    ]
   },
   {
    "iteration": 33,
-   "success": 0.391,
-   "shove_scale": 0.757,
-   "decisions": 257,
+   "success": 0.375,
+   "shove_scale": 0.753,
+   "decisions": 263,
    "std": [
     0.197,
-    0.198
+    0.197
    ]
   },
   {
    "iteration": 34,
-   "success": 0.453,
-   "shove_scale": 0.735,
-   "decisions": 247,
+   "success": 0.438,
+   "shove_scale": 0.745,
+   "decisions": 249,
    "std": [
     0.197,
-    0.198
+    0.197
    ]
   },
   {
    "iteration": 35,
    "success": 0.469,
-   "shove_scale": 0.737,
-   "decisions": 246,
+   "shove_scale": 0.727,
+   "decisions": 245,
    "std": [
     0.197,
-    0.198
+    0.197
    ]
   },
   {
    "iteration": 36,
-   "success": 0.562,
-   "shove_scale": 0.75,
-   "decisions": 213,
+   "success": 0.43,
+   "shove_scale": 0.721,
+   "decisions": 262,
    "std": [
     0.197,
     0.197
@@ -736,9 +736,9 @@
   },
   {
    "iteration": 37,
-   "success": 0.469,
-   "shove_scale": 0.776,
-   "decisions": 241,
+   "success": 0.445,
+   "shove_scale": 0.722,
+   "decisions": 245,
    "std": [
     0.197,
     0.197
@@ -746,9 +746,9 @@
   },
   {
    "iteration": 38,
-   "success": 0.445,
-   "shove_scale": 0.731,
-   "decisions": 229,
+   "success": 0.492,
+   "shove_scale": 0.721,
+   "decisions": 241,
    "std": [
     0.197,
     0.197
@@ -756,9 +756,9 @@
   },
   {
    "iteration": 39,
-   "success": 0.367,
-   "shove_scale": 0.732,
-   "decisions": 262,
+   "success": 0.445,
+   "shove_scale": 0.733,
+   "decisions": 252,
    "std": [
     0.197,
     0.197
@@ -767,8 +767,8 @@
   {
    "iteration": 40,
    "success": 0.508,
-   "shove_scale": 0.744,
-   "decisions": 221,
+   "shove_scale": 0.758,
+   "decisions": 222,
    "std": [
     0.197,
     0.197
@@ -776,29 +776,29 @@
   },
   {
    "iteration": 41,
-   "success": 0.422,
-   "shove_scale": 0.756,
-   "decisions": 283,
+   "success": 0.414,
+   "shove_scale": 0.739,
+   "decisions": 251,
    "std": [
-    0.196,
+    0.197,
     0.197
    ]
   },
   {
    "iteration": 42,
-   "success": 0.5,
-   "shove_scale": 0.717,
-   "decisions": 244,
+   "success": 0.398,
+   "shove_scale": 0.705,
+   "decisions": 250,
    "std": [
-    0.196,
+    0.197,
     0.197
    ]
   },
   {
    "iteration": 43,
-   "success": 0.406,
-   "shove_scale": 0.733,
-   "decisions": 240,
+   "success": 0.43,
+   "shove_scale": 0.727,
+   "decisions": 243,
    "std": [
     0.196,
     0.197
@@ -806,29 +806,29 @@
   },
   {
    "iteration": 44,
-   "success": 0.523,
-   "shove_scale": 0.728,
-   "decisions": 226,
+   "success": 0.422,
+   "shove_scale": 0.751,
+   "decisions": 258,
    "std": [
     0.196,
-    0.196
+    0.197
    ]
   },
   {
    "iteration": 45,
-   "success": 0.422,
-   "shove_scale": 0.71,
-   "decisions": 255,
+   "success": 0.484,
+   "shove_scale": 0.786,
+   "decisions": 226,
    "std": [
     0.196,
-    0.196
+    0.197
    ]
   },
   {
    "iteration": 46,
-   "success": 0.523,
-   "shove_scale": 0.782,
-   "decisions": 222,
+   "success": 0.453,
+   "shove_scale": 0.748,
+   "decisions": 258,
    "std": [
     0.196,
     0.196
@@ -836,9 +836,9 @@
   },
   {
    "iteration": 47,
-   "success": 0.406,
-   "shove_scale": 0.735,
-   "decisions": 265,
+   "success": 0.461,
+   "shove_scale": 0.749,
+   "decisions": 260,
    "std": [
     0.196,
     0.196
@@ -846,9 +846,9 @@
   },
   {
    "iteration": 48,
-   "success": 0.438,
-   "shove_scale": 0.73,
-   "decisions": 260,
+   "success": 0.32,
+   "shove_scale": 0.727,
+   "decisions": 280,
    "std": [
     0.195,
     0.196
@@ -856,9 +856,9 @@
   },
   {
    "iteration": 49,
-   "success": 0.531,
-   "shove_scale": 0.76,
-   "decisions": 208,
+   "success": 0.477,
+   "shove_scale": 0.705,
+   "decisions": 222,
    "std": [
     0.195,
     0.196
@@ -866,69 +866,69 @@
   },
   {
    "iteration": 50,
-   "success": 0.367,
-   "shove_scale": 0.739,
-   "decisions": 270,
+   "success": 0.422,
+   "shove_scale": 0.708,
+   "decisions": 263,
    "std": [
     0.195,
-    0.195
+    0.196
    ]
   },
   {
    "iteration": 51,
-   "success": 0.477,
-   "shove_scale": 0.718,
-   "decisions": 230,
+   "success": 0.492,
+   "shove_scale": 0.711,
+   "decisions": 224,
    "std": [
     0.195,
-    0.195
+    0.196
    ]
   },
   {
    "iteration": 52,
-   "success": 0.477,
-   "shove_scale": 0.733,
-   "decisions": 239,
+   "success": 0.406,
+   "shove_scale": 0.731,
+   "decisions": 262,
    "std": [
     0.195,
-    0.195
+    0.196
    ]
   },
   {
    "iteration": 53,
-   "success": 0.461,
-   "shove_scale": 0.713,
-   "decisions": 246,
+   "success": 0.414,
+   "shove_scale": 0.733,
+   "decisions": 267,
    "std": [
-    0.195,
+    0.194,
     0.195
    ]
   },
   {
    "iteration": 54,
-   "success": 0.422,
-   "shove_scale": 0.718,
-   "decisions": 251,
+   "success": 0.43,
+   "shove_scale": 0.703,
+   "decisions": 240,
    "std": [
-    0.195,
+    0.194,
     0.195
    ]
   },
   {
    "iteration": 55,
-   "success": 0.5,
-   "shove_scale": 0.743,
-   "decisions": 235,
+   "success": 0.484,
+   "shove_scale": 0.716,
+   "decisions": 242,
    "std": [
-    0.195,
+    0.194,
     0.195
    ]
   },
   {
    "iteration": 56,
-   "success": 0.422,
-   "shove_scale": 0.772,
-   "decisions": 259,
+   "success": 0.508,
+   "shove_scale": 0.774,
+   "decisions": 226,
    "std": [
     0.194,
     0.195
@@ -936,9 +936,9 @@
   },
   {
    "iteration": 57,
-   "success": 0.438,
-   "shove_scale": 0.738,
-   "decisions": 260,
+   "success": 0.469,
+   "shove_scale": 0.762,
+   "decisions": 256,
    "std": [
     0.194,
     0.195
@@ -946,9 +946,9 @@
   },
   {
    "iteration": 58,
-   "success": 0.508,
-   "shove_scale": 0.755,
-   "decisions": 230,
+   "success": 0.445,
+   "shove_scale": 0.739,
+   "decisions": 259,
    "std": [
     0.194,
     0.195
@@ -956,69 +956,69 @@
   },
   {
    "iteration": 59,
-   "success": 0.5,
-   "shove_scale": 0.732,
-   "decisions": 243,
+   "success": 0.406,
+   "shove_scale": 0.74,
+   "decisions": 253,
    "std": [
-    0.194,
+    0.193,
     0.195
    ]
   },
   {
    "iteration": 60,
-   "success": 0.539,
-   "shove_scale": 0.736,
-   "decisions": 222,
+   "success": 0.469,
+   "shove_scale": 0.73,
+   "decisions": 255,
    "std": [
-    0.194,
-    0.194
+    0.193,
+    0.195
    ]
   },
   {
    "iteration": 61,
-   "success": 0.445,
-   "shove_scale": 0.762,
-   "decisions": 266,
+   "success": 0.508,
+   "shove_scale": 0.734,
+   "decisions": 236,
    "std": [
-    0.194,
-    0.194
+    0.193,
+    0.195
    ]
   },
   {
    "iteration": 62,
-   "success": 0.484,
-   "shove_scale": 0.759,
-   "decisions": 243,
+   "success": 0.477,
+   "shove_scale": 0.722,
+   "decisions": 247,
    "std": [
     0.193,
-    0.194
+    0.195
    ]
   },
   {
    "iteration": 63,
-   "success": 0.469,
-   "shove_scale": 0.78,
-   "decisions": 259,
+   "success": 0.523,
+   "shove_scale": 0.77,
+   "decisions": 240,
    "std": [
     0.193,
-    0.194
+    0.195
    ]
   },
   {
    "iteration": 64,
-   "success": 0.523,
-   "shove_scale": 0.734,
-   "decisions": 223,
+   "success": 0.422,
+   "shove_scale": 0.732,
+   "decisions": 250,
    "std": [
     0.193,
-    0.194
+    0.195
    ]
   },
   {
    "iteration": 65,
-   "success": 0.422,
-   "shove_scale": 0.751,
-   "decisions": 246,
+   "success": 0.391,
+   "shove_scale": 0.73,
+   "decisions": 267,
    "std": [
     0.193,
     0.194
@@ -1026,19 +1026,19 @@
   },
   {
    "iteration": 66,
-   "success": 0.445,
-   "shove_scale": 0.734,
-   "decisions": 256,
+   "success": 0.469,
+   "shove_scale": 0.812,
+   "decisions": 261,
    "std": [
-    0.193,
+    0.192,
     0.194
    ]
   },
   {
    "iteration": 67,
-   "success": 0.492,
-   "shove_scale": 0.742,
-   "decisions": 243,
+   "success": 0.453,
+   "shove_scale": 0.78,
+   "decisions": 249,
    "std": [
     0.192,
     0.194
@@ -1046,39 +1046,39 @@
   },
   {
    "iteration": 68,
-   "success": 0.484,
-   "shove_scale": 0.763,
-   "decisions": 245,
+   "success": 0.469,
+   "shove_scale": 0.724,
+   "decisions": 253,
    "std": [
     0.192,
-    0.193
+    0.194
    ]
   },
   {
    "iteration": 69,
-   "success": 0.43,
-   "shove_scale": 0.758,
-   "decisions": 258,
+   "success": 0.484,
+   "shove_scale": 0.724,
+   "decisions": 246,
    "std": [
     0.192,
-    0.193
+    0.194
    ]
   },
   {
    "iteration": 70,
-   "success": 0.539,
-   "shove_scale": 0.749,
-   "decisions": 220,
+   "success": 0.477,
+   "shove_scale": 0.746,
+   "decisions": 238,
    "std": [
     0.192,
-    0.193
+    0.194
    ]
   },
   {
    "iteration": 71,
-   "success": 0.445,
-   "shove_scale": 0.75,
-   "decisions": 244,
+   "success": 0.43,
+   "shove_scale": 0.718,
+   "decisions": 273,
    "std": [
     0.192,
     0.193
@@ -1086,9 +1086,9 @@
   },
   {
    "iteration": 72,
-   "success": 0.492,
-   "shove_scale": 0.754,
-   "decisions": 246,
+   "success": 0.508,
+   "shove_scale": 0.774,
+   "decisions": 238,
    "std": [
     0.192,
     0.193
@@ -1096,9 +1096,9 @@
   },
   {
    "iteration": 73,
-   "success": 0.516,
+   "success": 0.406,
    "shove_scale": 0.773,
-   "decisions": 216,
+   "decisions": 252,
    "std": [
     0.192,
     0.193
@@ -1106,9 +1106,9 @@
   },
   {
    "iteration": 74,
-   "success": 0.406,
-   "shove_scale": 0.8,
-   "decisions": 274,
+   "success": 0.523,
+   "shove_scale": 0.707,
+   "decisions": 230,
    "std": [
     0.192,
     0.193
@@ -1116,39 +1116,39 @@
   },
   {
    "iteration": 75,
-   "success": 0.398,
-   "shove_scale": 0.737,
-   "decisions": 262,
+   "success": 0.469,
+   "shove_scale": 0.708,
+   "decisions": 252,
    "std": [
-    0.192,
-    0.192
+    0.191,
+    0.193
    ]
   },
   {
    "iteration": 76,
-   "success": 0.453,
-   "shove_scale": 0.716,
-   "decisions": 259,
+   "success": 0.484,
+   "shove_scale": 0.734,
+   "decisions": 239,
    "std": [
     0.191,
-    0.192
+    0.193
    ]
   },
   {
    "iteration": 77,
-   "success": 0.477,
-   "shove_scale": 0.731,
-   "decisions": 247,
+   "success": 0.438,
+   "shove_scale": 0.763,
+   "decisions": 256,
    "std": [
     0.191,
-    0.192
+    0.193
    ]
   },
   {
    "iteration": 78,
    "success": 0.492,
    "shove_scale": 0.741,
-   "decisions": 240,
+   "decisions": 235,
    "std": [
     0.191,
     0.192
@@ -1156,9 +1156,9 @@
   },
   {
    "iteration": 79,
-   "success": 0.484,
-   "shove_scale": 0.751,
-   "decisions": 234,
+   "success": 0.461,
+   "shove_scale": 0.748,
+   "decisions": 242,
    "std": [
     0.191,
     0.192
@@ -1166,9 +1166,9 @@
   },
   {
    "iteration": 80,
-   "success": 0.422,
-   "shove_scale": 0.714,
-   "decisions": 253,
+   "success": 0.453,
+   "shove_scale": 0.723,
+   "decisions": 255,
    "std": [
     0.191,
     0.192
@@ -1176,9 +1176,9 @@
   },
   {
    "iteration": 81,
-   "success": 0.539,
-   "shove_scale": 0.729,
-   "decisions": 218,
+   "success": 0.43,
+   "shove_scale": 0.728,
+   "decisions": 266,
    "std": [
     0.191,
     0.192
@@ -1186,9 +1186,9 @@
   },
   {
    "iteration": 82,
-   "success": 0.5,
-   "shove_scale": 0.754,
-   "decisions": 226,
+   "success": 0.445,
+   "shove_scale": 0.73,
+   "decisions": 248,
    "std": [
     0.191,
     0.192
@@ -1196,9 +1196,9 @@
   },
   {
    "iteration": 83,
-   "success": 0.492,
-   "shove_scale": 0.735,
-   "decisions": 231,
+   "success": 0.406,
+   "shove_scale": 0.733,
+   "decisions": 258,
    "std": [
     0.191,
     0.192
@@ -1206,9 +1206,9 @@
   },
   {
    "iteration": 84,
-   "success": 0.477,
-   "shove_scale": 0.743,
-   "decisions": 241,
+   "success": 0.531,
+   "shove_scale": 0.734,
+   "decisions": 221,
    "std": [
     0.191,
     0.191
@@ -1216,19 +1216,19 @@
   },
   {
    "iteration": 85,
-   "success": 0.445,
-   "shove_scale": 0.72,
-   "decisions": 245,
+   "success": 0.492,
+   "shove_scale": 0.748,
+   "decisions": 237,
    "std": [
-    0.191,
+    0.19,
     0.191
    ]
   },
   {
    "iteration": 86,
-   "success": 0.469,
-   "shove_scale": 0.743,
-   "decisions": 260,
+   "success": 0.375,
+   "shove_scale": 0.723,
+   "decisions": 284,
    "std": [
     0.19,
     0.191
@@ -1236,9 +1236,9 @@
   },
   {
    "iteration": 87,
-   "success": 0.477,
-   "shove_scale": 0.75,
-   "decisions": 247,
+   "success": 0.422,
+   "shove_scale": 0.717,
+   "decisions": 248,
    "std": [
     0.19,
     0.191
@@ -1246,9 +1246,9 @@
   },
   {
    "iteration": 88,
-   "success": 0.484,
-   "shove_scale": 0.827,
-   "decisions": 234,
+   "success": 0.445,
+   "shove_scale": 0.729,
+   "decisions": 246,
    "std": [
     0.19,
     0.191
@@ -1256,9 +1256,9 @@
   },
   {
    "iteration": 89,
-   "success": 0.43,
-   "shove_scale": 0.751,
-   "decisions": 247,
+   "success": 0.438,
+   "shove_scale": 0.736,
+   "decisions": 242,
    "std": [
     0.19,
     0.191
@@ -1266,9 +1266,9 @@
   },
   {
    "iteration": 90,
-   "success": 0.453,
-   "shove_scale": 0.729,
-   "decisions": 254,
+   "success": 0.477,
+   "shove_scale": 0.744,
+   "decisions": 251,
    "std": [
     0.19,
     0.191
@@ -1276,29 +1276,29 @@
   },
   {
    "iteration": 91,
-   "success": 0.508,
-   "shove_scale": 0.722,
-   "decisions": 232,
+   "success": 0.469,
+   "shove_scale": 0.744,
+   "decisions": 244,
    "std": [
     0.19,
-    0.191
+    0.19
    ]
   },
   {
    "iteration": 92,
    "success": 0.508,
-   "shove_scale": 0.729,
-   "decisions": 225,
+   "shove_scale": 0.78,
+   "decisions": 221,
    "std": [
     0.19,
-    0.191
+    0.19
    ]
   },
   {
    "iteration": 93,
-   "success": 0.539,
-   "shove_scale": 0.769,
-   "decisions": 233,
+   "success": 0.398,
+   "shove_scale": 0.759,
+   "decisions": 270,
    "std": [
     0.19,
     0.19
@@ -1306,9 +1306,9 @@
   },
   {
    "iteration": 94,
-   "success": 0.383,
-   "shove_scale": 0.744,
-   "decisions": 255,
+   "success": 0.445,
+   "shove_scale": 0.723,
+   "decisions": 249,
    "std": [
     0.19,
     0.19
@@ -1316,9 +1316,9 @@
   },
   {
    "iteration": 95,
-   "success": 0.492,
-   "shove_scale": 0.734,
-   "decisions": 231,
+   "success": 0.359,
+   "shove_scale": 0.738,
+   "decisions": 265,
    "std": [
     0.19,
     0.19
@@ -1326,19 +1326,19 @@
   },
   {
    "iteration": 96,
-   "success": 0.516,
-   "shove_scale": 0.724,
-   "decisions": 225,
+   "success": 0.445,
+   "shove_scale": 0.705,
+   "decisions": 251,
    "std": [
-    0.19,
+    0.189,
     0.19
    ]
   },
   {
    "iteration": 97,
-   "success": 0.477,
-   "shove_scale": 0.754,
-   "decisions": 241,
+   "success": 0.531,
+   "shove_scale": 0.785,
+   "decisions": 225,
    "std": [
     0.189,
     0.19
@@ -1346,9 +1346,9 @@
   },
   {
    "iteration": 98,
-   "success": 0.484,
-   "shove_scale": 0.792,
-   "decisions": 265,
+   "success": 0.469,
+   "shove_scale": 0.757,
+   "decisions": 245,
    "std": [
     0.189,
     0.19
@@ -1356,88 +1356,28 @@
   },
   {
    "iteration": 99,
-   "success": 0.438,
-   "shove_scale": 0.727,
-   "decisions": 264,
+   "success": 0.461,
+   "shove_scale": 0.741,
+   "decisions": 245,
    "std": [
     0.189,
-    0.19
+    0.189
    ]
   },
   {
    "iteration": 100,
-   "success": 0.523,
-   "shove_scale": 0.729,
-   "decisions": 227,
+   "success": 0.469,
+   "shove_scale": 0.723,
+   "decisions": 231,
    "std": [
     0.189,
-    0.19
+    0.189
    ]
   },
   {
    "iteration": 101,
-   "success": 0.531,
-   "shove_scale": 0.774,
-   "decisions": 212,
-   "std": [
-    0.189,
-    0.189
-   ]
-  },
-  {
-   "iteration": 102,
-   "success": 0.422,
-   "shove_scale": 0.722,
-   "decisions": 255,
-   "std": [
-    0.189,
-    0.189
-   ]
-  },
-  {
-   "iteration": 103,
-   "success": 0.477,
-   "shove_scale": 0.732,
-   "decisions": 238,
-   "std": [
-    0.189,
-    0.189
-   ]
-  },
-  {
-   "iteration": 104,
-   "success": 0.477,
-   "shove_scale": 0.772,
-   "decisions": 246,
-   "std": [
-    0.189,
-    0.189
-   ]
-  },
-  {
-   "iteration": 105,
    "success": 0.43,
-   "shove_scale": 0.712,
-   "decisions": 260,
-   "std": [
-    0.189,
-    0.189
-   ]
-  },
-  {
-   "iteration": 106,
-   "success": 0.539,
-   "shove_scale": 0.731,
-   "decisions": 233,
-   "std": [
-    0.189,
-    0.189
-   ]
-  },
-  {
-   "iteration": 107,
-   "success": 0.477,
-   "shove_scale": 0.741,
+   "shove_scale": 0.716,
    "decisions": 254,
    "std": [
     0.189,
@@ -1445,40 +1385,100 @@
    ]
   },
   {
-   "iteration": 108,
-   "success": 0.492,
-   "shove_scale": 0.765,
-   "decisions": 240,
+   "iteration": 102,
+   "success": 0.547,
+   "shove_scale": 0.743,
+   "decisions": 245,
    "std": [
     0.189,
     0.189
    ]
   },
   {
-   "iteration": 109,
-   "success": 0.516,
-   "shove_scale": 0.776,
-   "decisions": 237,
+   "iteration": 103,
+   "success": 0.43,
+   "shove_scale": 0.734,
+   "decisions": 249,
    "std": [
-    0.188,
+    0.189,
     0.189
+   ]
+  },
+  {
+   "iteration": 104,
+   "success": 0.508,
+   "shove_scale": 0.741,
+   "decisions": 235,
+   "std": [
+    0.189,
+    0.189
+   ]
+  },
+  {
+   "iteration": 105,
+   "success": 0.484,
+   "shove_scale": 0.755,
+   "decisions": 233,
+   "std": [
+    0.189,
+    0.189
+   ]
+  },
+  {
+   "iteration": 106,
+   "success": 0.352,
+   "shove_scale": 0.72,
+   "decisions": 278,
+   "std": [
+    0.189,
+    0.189
+   ]
+  },
+  {
+   "iteration": 107,
+   "success": 0.469,
+   "shove_scale": 0.705,
+   "decisions": 244,
+   "std": [
+    0.189,
+    0.189
+   ]
+  },
+  {
+   "iteration": 108,
+   "success": 0.469,
+   "shove_scale": 0.752,
+   "decisions": 255,
+   "std": [
+    0.189,
+    0.188
+   ]
+  },
+  {
+   "iteration": 109,
+   "success": 0.523,
+   "shove_scale": 0.747,
+   "decisions": 243,
+   "std": [
+    0.189,
+    0.188
    ]
   },
   {
    "iteration": 110,
-   "success": 0.492,
-   "shove_scale": 0.778,
-   "decisions": 232,
+   "success": 0.516,
+   "shove_scale": 0.747,
+   "decisions": 236,
    "std": [
     0.188,
-    0.189
+    0.188
    ]
   },
   {
    "iteration": 111,
-   "success": 0.492,
-   "shove_scale": 0.759,
-   "decisions": 229,
+   "success": 0.422,
+   "shove_scale": 0.728,
+   "decisions": 256,
    "std": [
     0.188,
     0.188
@@ -1486,9 +1486,9 @@
   },
   {
    "iteration": 112,
-   "success": 0.508,
-   "shove_scale": 0.788,
-   "decisions": 233,
+   "success": 0.5,
+   "shove_scale": 0.748,
+   "decisions": 223,
    "std": [
     0.188,
     0.188
@@ -1496,9 +1496,9 @@
   },
   {
    "iteration": 113,
-   "success": 0.43,
-   "shove_scale": 0.754,
-   "decisions": 261,
+   "success": 0.516,
+   "shove_scale": 0.77,
+   "decisions": 233,
    "std": [
     0.188,
     0.188
@@ -1508,7 +1508,7 @@
    "iteration": 114,
    "success": 0.492,
    "shove_scale": 0.743,
-   "decisions": 231,
+   "decisions": 252,
    "std": [
     0.188,
     0.188
@@ -1516,9 +1516,9 @@
   },
   {
    "iteration": 115,
-   "success": 0.469,
-   "shove_scale": 0.77,
-   "decisions": 260,
+   "success": 0.453,
+   "shove_scale": 0.735,
+   "decisions": 233,
    "std": [
     0.188,
     0.188
@@ -1526,9 +1526,9 @@
   },
   {
    "iteration": 116,
-   "success": 0.438,
-   "shove_scale": 0.764,
-   "decisions": 259,
+   "success": 0.555,
+   "shove_scale": 0.783,
+   "decisions": 218,
    "std": [
     0.188,
     0.188
@@ -1536,9 +1536,9 @@
   },
   {
    "iteration": 117,
-   "success": 0.469,
-   "shove_scale": 0.76,
-   "decisions": 253,
+   "success": 0.414,
+   "shove_scale": 0.745,
+   "decisions": 262,
    "std": [
     0.188,
     0.187
@@ -1546,9 +1546,9 @@
   },
   {
    "iteration": 118,
-   "success": 0.461,
-   "shove_scale": 0.752,
-   "decisions": 237,
+   "success": 0.43,
+   "shove_scale": 0.724,
+   "decisions": 249,
    "std": [
     0.188,
     0.187
@@ -1556,21 +1556,21 @@
   },
   {
    "iteration": 119,
-   "success": 0.492,
-   "shove_scale": 0.749,
-   "decisions": 245,
+   "success": 0.5,
+   "shove_scale": 0.722,
+   "decisions": 238,
    "std": [
-    0.188,
+    0.187,
     0.187
    ]
   },
   {
    "iteration": 120,
-   "success": 0.492,
-   "shove_scale": 0.778,
-   "decisions": 228,
+   "success": 0.438,
+   "shove_scale": 0.742,
+   "decisions": 258,
    "std": [
-    0.188,
+    0.187,
     0.187
    ]
   }

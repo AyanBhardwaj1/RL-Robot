@@ -353,7 +353,7 @@
     }
     const j = ev.jobs;
     const shifts = (n) => `${n} shift${n === 1 ? "" : "s"}`;
-    const p = (v) => (v < 0.001 ? "< 0.001" : `= ${v}`);
+    const p = (v) => (v < 0.001 ? "< 0.001" : `= ${+v.toPrecision(2)}`);
     $("#rl-note").textContent = `Jobs, ${j.trials_per_job} paired shifts each: the learned policy saves ${shifts(j.fixed)} the analytic controller lost and loses ${shifts(j.broken)} it saved (sign test p ${p(j.p_value)}).`
       + (im && d.method === "imitation" && im.finetune_iterations ? ` Fine-tuned afterwards by PPO (${im.finetune_iterations} iterations), its front limit falls from ${n0.format(ev.envelope.learned.front)} to ${n0.format(im.envelope.front)} N·s and on jobs it saves ${shifts(im.jobs_fixed)} and loses ${shifts(im.jobs_broken)} (p ${p(im.p_value)}): reward fine-tuning made a good imitation worse.` : "")
       + (im && d.method !== "imitation" ? ` The same network trained by imitating the analytic controller instead of by reward: saves ${shifts(im.jobs_fixed)}, loses ${shifts(im.jobs_broken)} (p ${p(im.p_value)}), from ${n0.format(im.samples)} labelled states.` : "")

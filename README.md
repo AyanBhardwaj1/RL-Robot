@@ -65,18 +65,21 @@ and the browser lab at `/humanoid`):
   domain randomisation and a per-direction adversarial curriculum (PPO gradient checked against finite
   differences); and imitation learning, behaviour cloning plus DAgger from the analytic controller. Every
   learned policy is audited against the analytic controller on the same 750 job shifts:
-  - *Imitation* (published, live in the lab): behaviour cloning + 4 DAgger rounds (6,048 labelled states)
-    matches the expert's envelope (92 / 63 / 44 N·s) and loses 2 shifts, not significant (p = 0.5). Cloning
-    without DAgger collapses front and rear to stepping in place (25 N·s); PPO fine-tuning afterwards made it
-    worse (front 92 → 64). A 32-unit network (1,474 parameters) does exactly as well; 8 units lose the front.
+  - *Imitation* (published, live in the lab): behaviour cloning + 4 DAgger rounds (6,051 labelled states)
+    matches the expert's envelope (92 / 62 / 44 N·s front / diagonal / side) and loses 4 of 750 shifts, not
+    significant (p = 0.13). Cloning without DAgger stays at stepping in place for shoves from the front
+    (25 N·s); PPO fine-tuning afterwards made it worse (front 92 → 70, 14 shifts lost, 4 saved).
   - *Reward alone* (from scratch): 32,000 episodes of PPO did not learn to step (loses 69 shifts; 72 with a
-    dense touchdown reward added); an earlier run that seemed to learn was trained with a bug an independent
-    review found, and is withdrawn.
-  - *Runtime assurance*: a learned stepper loses its front limit (92 → 25 N·s) to a 2 cm adversarial
-    observation error. A Simplex-style shield, falling back to the analytic step when the two disagree by
-    over 10 cm, keeps the learned policy in charge of 94% of footsteps and holds 92 N·s under the same attack.
-  - *Out of distribution*: past the training range (40 kg, friction 0.2) the imitation tracks the analytic
-    controller within 4%; the reward-only policy falls with a 40 kg load and no shove at all.
+    dense touchdown reward added). Only 0.3–2.7% of reachable footsteps save the robot, too small a target
+    for exploration noise. An earlier run that seemed to learn had a bug an independent review found.
+  - *Fragility and two fixes*: a 2 cm adversarial error in the network's inputs cuts the learned stepper to
+    25 / 54 / 37 N·s. A Simplex-style runtime shield (fall back to the analytic step past 10 cm) keeps the
+    learned policy in charge of 97% of footsteps and restores the front (91) but not the side (37);
+    adversarial training inside DAgger restores the side but costs the clean rear limit (91 → 49); both
+    together hold 92 / 60 / 44 under attack.
+  - *Out of distribution*: inside the training range, 8- to 64-unit networks look alike; with a 40 kg load
+    (training stopped at 25 kg) the published one holds 146 of the expert's 148 N·s front and the others
+    83–108. The reward-only policy falls with a 40 kg load and no shove at all.
   - *Residual* (correct the capture-point footstep): nothing to win, since every side-shove step is already
     at the 40 cm reach limit. *Hip strategy* (a torso swing shifts the centroidal moment pivot): the analytic
     rule lifts the envelope 4–10%; a learned hip policy matches it and adds about 5% on the diagonals.
@@ -123,6 +126,11 @@ and the browser lab at `/humanoid`):
   policy that had seemed to learn forward stepping no longer learns at all, so the claim was withdrawn and
   imitation learning replaced it. The same review found the hip swing could exceed the friction cone on
   slippery floors; it is now capped in all three ports.
+- **A confound in a result that survived.** A further review found that "PPO fine-tuning made the cloned
+  stepper worse" was mostly PPO re-fitting the network's input normalisation on its own states (that alone,
+  with no gradient step, cut the front limit to 25 N·s), and that the imitation labels clipped each axis of
+  the expert's step instead of its length. With both fixed and everything re-run, fine-tuning still hurts
+  (front 92 → 70), by less; the shield claims now report the diagonal and side, where it helps less.
 - **Blaming the right cause.** A falling robot's foot always slips in the end, so "slipped" used to be the
   most common failure. The controller now respects the friction cone (it pulls the centre of pressure
   toward the centre of mass, as a balance QP would), and a failure counts as a slip only if the same shove

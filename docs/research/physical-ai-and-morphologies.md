@@ -111,57 +111,93 @@ shows the target directly.
 
 **By imitation, the same network matches the expert in minutes.** `--mode imitate` uses the analytic
 controller as a teacher. Behaviour cloning records (state, footstep) pairs from 1,200 recoveries across the
-job profiles and fits the network by least squares; it never sees the analytic step as an input. Then
-DAgger ([Ross, Gordon and Bagnell, AISTATS 2011](https://arxiv.org/abs/1011.0686)) lets the cloned policy
-act, labels the states it reaches with what the expert would do there, and refits on everything (4 rounds,
-6,048 labelled states). Audited on the same 750 shifts:
+job profiles and fits the network by least squares; it never sees the analytic step as an input, and its
+label is the footstep the expert actually takes, after the leg and lateral reach limits. Then DAgger
+([Ross, Gordon and Bagnell, AISTATS 2011](https://arxiv.org/abs/1011.0686)) lets the cloned policy act,
+labels the states it reaches with what the expert would do there, and refits on everything (4 rounds,
+6,051 labelled states). Audited on the same 750 shifts (every row has its folder under `runs/humanoid/`
+and its command in `scripts/reproduce.sh`):
 
-| Stepping policy (scratch mode, 10-64-64-2) | Front | Diagonal | Side | Jobs: saved / lost vs analytic |
+| Stepping policy (scratch mode) | Front | Diagonal | Side | Rear | Jobs: saved / lost vs analytic |
+|---|---|---|---|---|---|
+| Stepping in place (start) | 25 | 36 | 37 | 25 | – |
+| PPO, reward only (32,000 episodes) | 25 | 40 | 37 | 25 | 0 / 69 |
+| PPO, plus a dense touchdown reward | 25 | 36 | 37 | 25 | 0 / 72 |
+| Behaviour cloning only | 25 | 62 | 44 | 83 | 1 / 16 (p < 0.001) |
+| Behaviour cloning + DAgger (published) | 92 | 62 | 44 | 91 | 0 / 4 (p = 0.13) |
+| ... then PPO fine-tuning (120 iterations) | 70 | 63 | 44 | 92 | 4 / 14 (p = 0.03) |
+| Analytic capture point | 92 | 63 | 44 | 92 | – |
+
+**DAgger matters.** Cloning alone matches the expert sideways but collapses to stepping in place for shoves
+from the front: small errors take the clone to states the expert never visited, where it has no data, the
+compounding-error failure DAgger was designed for.
+
+**Reward fine-tuning hurt.** PPO from the cloned policy (fresh critic, small exploration noise, the
+adversarial curriculum, input normalisation held fixed) cut the front limit from 92 to 70 N·s and lost
+14 shifts while saving 4. RL fine-tuning is known to forget pre-trained skills in states it is not
+currently visiting ([Wołczyk et al., ICML 2024, arXiv:2402.02868](https://arxiv.org/abs/2402.02868)). An
+independent review caught that a first version of this experiment let PPO re-fit the input normalisation
+on its own state distribution, which alone wrecks the cloned policy (front 25 with no gradient step at
+all); with that frozen, fine-tuning still hurts, by less.
+
+**Two bugs an independent review found in the first imitation run.** The labels clipped each axis of the
+expert's step to the leg reach instead of clipping its length, as the robot does, so on long steps the
+network learned a step in a slightly different direction; and the fine-tuning normalisation above. Both are
+fixed and every number here is from the re-run.
+
+**Network size, and what the in-range audit cannot see.** The same recipe with narrower hidden layers:
+
+| Hidden units (parameters) | Front / diagonal / side / rear | Jobs: saved / lost | 40 kg payload, front (analytic 148) |
+|---|---|---|---|
+| 8 (178) | 92 / 63 / 44 / 91 | 0 / 6 (p = 0.03) | 87 |
+| 16 (482) | 91 / 63 / 42 / 91 | 0 / 1 | 83 |
+| 32 (1,474) | 91 / 62 / 44 / 90 | 0 / 6 (p = 0.03) | 108 |
+| 64 (4,994, published) | 92 / 62 / 44 / 91 | 0 / 4 | 146 |
+
+Inside the training range the four are nearly indistinguishable: even 178 parameters learn the expert's
+envelope, and the job losses (1 to 6 of 750) move around more than they trend. Outside it they are not:
+with a 40 kg payload (training covered 0–25 kg) the published network holds 146 of the expert's 148 N·s
+from the front, and the others 83–108. These are single runs, so this is not "bigger generalises better",
+but it is why the audit sweeps past the training range: policies that pass every in-distribution test can
+still differ by 40% just outside it.
+
+### A learned stepper is fragile; a shield and adversarial training each help
+
+An adversarial error of 2 cm in each of the network's inputs (centre of mass, velocity and the
+capture-point estimate as the network sees them, chosen by a fast-gradient-sign attack to shorten the step;
+Shi et al. found the same weakness in learned quadruped controllers, [RSS 2024, arXiv:2405.12424](https://arxiv.org/pdf/2405.12424))
+cuts the published policy from 92 / 62 / 44 N·s (front / diagonal / side) to 25 / 54 / 37; random noise of
+the same size, to 87 / 56 / 44. Only the network's copy of the inputs is corrupted: the analytic controller
+keeps the clean estimate, so this measures how much the network amplifies an input error, not a fair
+head-to-head. A real sensor fault would corrupt both; a rough check suggests the analytic step would then
+also lose much of its diagonal and side limits.
+
+**Runtime assurance**, the Simplex architecture (Seto et al., 1998; Sha, "Using simplicity to control
+complexity", IEEE Software 2001): let the learned controller act only while a simple, trusted monitor
+accepts its command. Here the monitor compares the learned footstep with the analytic capture-point
+footstep (which the robot computes anyway), both after the reach limits, and falls back to the analytic
+step when they differ by more than 10 cm. Behind it the published policy still chooses 97% of footsteps in
+job shifts and loses no shift the analytic controller saves.
+
+**Adversarial training** (Madry et al., ICLR 2018): DAgger again, but each round also adds the states the
+policy reached with their inputs perturbed by 2 cm (one fast-gradient-sign copy, one random), labelled with
+the expert's step from the true state.
+
+| Under a 2 cm adversarial input error | Front | Diagonal | Side | Clean front / rear |
 |---|---|---|---|---|
-| Stepping in place (start) | 25 | 36 | 37 | – |
-| PPO, reward only (32,000 episodes) | 25 | 36–40 | 37 | 0 / 69 |
-| PPO, plus dense touchdown reward (32,000 episodes) | 25 | 36 | 37 | 0 / 72 |
-| Behaviour cloning only | 25 | 63 | 44 | 0 / 16 |
-| Behaviour cloning + DAgger (published) | 92 | 63 | 44 | 0 / 2 (p = 0.5) |
-| ... then PPO fine-tuning (120 iterations) | 64 | 63 | 44 | 2 / 5 (p = 0.45) |
-| Analytic capture point | 92 | 63 | 44 | – |
+| Published policy | 25 | 54 | 37 | 92 / 91 |
+| ... behind the shield | 91 | 60 | 37 | 92 / 91 |
+| Adversarially trained | 32 | 60 | 44 | 82 / 49 |
+| ... behind the shield | 92 | 60 | 44 | 92 / 49 |
+| Analytic (clean estimate) | 92 | 63 | 44 | 92 / 92 |
 
-Three results stand out. **DAgger matters**: cloning alone matches the expert sideways but collapses to
-stepping in place front and rear, the compounding-error failure DAgger was designed for (small errors take
-the clone to states the expert never visited, where it has no data). **The imitation generalises**: past the
-training range (40 kg payloads, friction 0.2) it tracks the analytic controller within 4%, unlike the
-reward-only policy. **Reward fine-tuning hurt**: PPO from the cloned policy, with a fresh critic and the
-adversarial curriculum, cut the front limit from 92 to 64 N·s while fixing two shifts and breaking five; RL
-fine-tuning is known to forget pre-trained skills it is not currently being rewarded for ([Wołczyk et al.,
-ICML 2024, arXiv:2402.02868](https://arxiv.org/abs/2402.02868)). The lab therefore publishes the DAgger policy.
-
-**How small can it be?** The same recipe with narrower hidden layers, for onboard compute:
-
-| Hidden units (parameters) | Front / rear | Jobs: saved / lost |
-|---|---|---|
-| 8 (178) | 40 / 90 | 1 / 4 |
-| 16 (482) | 92 / 91 | 0 / 5 |
-| 32 (1,474) | 92 / 92 | 0 / 2 |
-| 64 (4,994, published) | 92 / 92 | 0 / 2 |
-
-A 32-unit network, a third the size, is indistinguishable from the published one on every measure here;
-at 8 units the front limit is lost. (Each row: behaviour cloning + 4 DAgger rounds, seed 0.)
-
-### A learned stepper is fragile, and a shield fixes it
-
-Matching the expert on clean inputs is not the same as being as safe. An adversarial observation error of
-2 cm per input (chosen by a fast-gradient-sign attack to shorten the step; Shi et al. found the same
-weakness in learned quadruped controllers, [RSS 2024, arXiv:2405.12424](https://arxiv.org/pdf/2405.12424))
-cuts the published policy's front limit from 92 to 25 N·s; random noise of the same size cuts it to 61.
-The analytic controller does not read those inputs and holds 92 whatever the error.
-
-The fix is runtime assurance, the Simplex architecture (Seto et al., 1998; Sha, "Using simplicity to control complexity", IEEE Software 2001):
-let the learned controller act only while a simple, trusted monitor accepts its command. Here the monitor
-compares the learned footstep with the analytic capture-point footstep (which the robot computes anyway),
-both after the reach limits, and falls back to the analytic step when they differ by more than 10 cm.
-Behind the shield the learned policy still chooses 94% of the footsteps in job shifts, loses no shift the
-analytic controller saves, and the same 2 cm attack now leaves 92 / 43 N·s instead of 25 / 43. An attacker
-can move the footstep by at most the tolerance before the fallback takes it back.
+The shield bounds how far an attacker can move a footstep, not what that costs: it restores the front, where
+the attack shortens the step by far more than 10 cm, but not the side, where 10 cm is already enough to
+lose. Adversarial training fixes the side and diagonal but pays for it on clean inputs (rear limit 91 → 49,
+the familiar robustness-accuracy trade-off, which the shield does not undo: the shortened rear steps stay
+within its 10 cm). Together, hardened policy plus shield, they hold the analytic limits front, diagonal and
+side under attack, at the price of the clean rear limit. And the shield's guarantee assumes its own reference, the
+analytic step, is computed from an estimate the attacker cannot reach.
 
 ### Giving the policy something to learn: the hip strategy
 
