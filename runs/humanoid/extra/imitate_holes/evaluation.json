@@ -1,0 +1,581 @@
+{
+ "evaluation": {
+  "mode": "scratch",
+  "envelope": {
+   "analytic": {
+    "front": 92.38,
+    "front-left": 62.7,
+    "left": 44.34,
+    "rear-left": 62.7,
+    "rear": 92.38,
+    "rear-right": 62.7,
+    "right": 44.34,
+    "front-right": 62.7
+   },
+   "learned": {
+    "front": 91.94,
+    "front-left": 62.3,
+    "left": 44.34,
+    "rear-left": 62.6,
+    "rear": 91.99,
+    "rear-right": 62.4,
+    "right": 43.99,
+    "front-right": 62.6
+   },
+   "in_place": {
+    "front": 25.44,
+    "front-left": 35.99,
+    "left": 37.01,
+    "rear-left": 35.99,
+    "rear": 25.44,
+    "rear-right": 35.99,
+    "right": 37.01,
+    "front-right": 35.99
+   }
+  },
+  "jobs": {
+   "trials_per_job": 150,
+   "jobs": {
+    "line-side kitting": {
+     "analytic_failure_rate": 0.02,
+     "learned_failure_rate": 0.02,
+     "fixed": 0,
+     "broken": 0
+    },
+    "tote handling": {
+     "analytic_failure_rate": 0.06,
+     "learned_failure_rate": 0.06,
+     "fixed": 0,
+     "broken": 0
+    },
+    "trailer unloading": {
+     "analytic_failure_rate": 0.1733,
+     "learned_failure_rate": 0.18,
+     "fixed": 0,
+     "broken": 1
+    },
+    "home care": {
+     "analytic_failure_rate": 0.0,
+     "learned_failure_rate": 0.0,
+     "fixed": 0,
+     "broken": 0
+    },
+    "teleoperated data collection": {
+     "analytic_failure_rate": 0.0733,
+     "learned_failure_rate": 0.0733,
+     "fixed": 0,
+     "broken": 0
+    }
+   },
+   "fixed": 0,
+   "broken": 1,
+   "p_value": 1.0
+  },
+  "attack": {
+   "analytic": {
+    "front": 92.38,
+    "left": 44.34,
+    "front-left": 62.7
+   },
+   "rows": [
+    {
+     "eps": 0.0,
+     "adversarial": {
+      "front": 91.8,
+      "left": 44.34,
+      "front-left": 62.3
+     },
+     "random": {
+      "front": 91.8,
+      "left": 44.34,
+      "front-left": 62.3
+     }
+    },
+    {
+     "eps": 0.02,
+     "adversarial": {
+      "front": 25.39,
+      "left": 36.91,
+      "front-left": 54.88
+     },
+     "random": {
+      "front": 62.11,
+      "left": 43.95,
+      "front-left": 56.84
+     }
+    },
+    {
+     "eps": 0.05,
+     "adversarial": {
+      "front": 25.39,
+      "left": 36.91,
+      "front-left": 35.94
+     },
+     "random": {
+      "front": 28.32,
+      "left": 37.3,
+      "front-left": 36.52
+     }
+    },
+    {
+     "eps": 0.1,
+     "adversarial": {
+      "front": 25.39,
+      "left": 36.91,
+      "front-left": 35.94
+     },
+     "random": {
+      "front": 50.98,
+      "left": 36.91,
+      "front-left": 36.13
+     }
+    }
+   ]
+  },
+  "shield": {
+   "tolerance_m": 0.1,
+   "envelope": {
+    "front": 91.94,
+    "front-left": 62.3,
+    "left": 44.34,
+    "rear-left": 62.6,
+    "rear": 91.99,
+    "rear-right": 62.4,
+    "right": 43.99,
+    "front-right": 62.6
+   },
+   "authority": 0.986,
+   "jobs": {
+    "trials_per_job": 150,
+    "jobs": {
+     "line-side kitting": {
+      "analytic_failure_rate": 0.02,
+      "learned_failure_rate": 0.02,
+      "fixed": 0,
+      "broken": 0
+     },
+     "tote handling": {
+      "analytic_failure_rate": 0.06,
+      "learned_failure_rate": 0.06,
+      "fixed": 0,
+      "broken": 0
+     },
+     "trailer unloading": {
+      "analytic_failure_rate": 0.1733,
+      "learned_failure_rate": 0.1733,
+      "fixed": 0,
+      "broken": 0
+     },
+     "home care": {
+      "analytic_failure_rate": 0.0,
+      "learned_failure_rate": 0.0,
+      "fixed": 0,
+      "broken": 0
+     },
+     "teleoperated data collection": {
+      "analytic_failure_rate": 0.0733,
+      "learned_failure_rate": 0.0733,
+      "fixed": 0,
+      "broken": 0
+     }
+    },
+    "fixed": 0,
+    "broken": 0,
+    "p_value": 1.0
+   },
+   "attack": {
+    "eps": 0.02,
+    "adversarial": {
+     "front": 86.52,
+     "left": 36.91,
+     "front-left": 54.88
+    },
+    "random": {
+     "front": 91.99,
+     "left": 43.95,
+     "front-left": 46.68
+    }
+   }
+  },
+  "ood": {
+   "payload_kg": [
+    {
+     "value": 0.0,
+     "in_training_range": true,
+     "analytic": {
+      "front": 92.38,
+      "left": 44.34
+     },
+     "learned": {
+      "front": 91.8,
+      "left": 44.34
+     },
+     "shielded": {
+      "front": 91.8,
+      "left": 44.34
+     }
+    },
+    {
+     "value": 10.0,
+     "in_training_range": true,
+     "analytic": {
+      "front": 107.23,
+      "left": 43.16
+     },
+     "learned": {
+      "front": 105.47,
+      "left": 43.16
+     },
+     "shielded": {
+      "front": 107.23,
+      "left": 43.16
+     }
+    },
+    {
+     "value": 20.0,
+     "in_training_range": true,
+     "analytic": {
+      "front": 121.88,
+      "left": 46.68
+     },
+     "learned": {
+      "front": 88.48,
+      "left": 46.68
+     },
+     "shielded": {
+      "front": 121.68,
+      "left": 46.68
+     }
+    },
+    {
+     "value": 30.0,
+     "in_training_range": false,
+     "analytic": {
+      "front": 135.74,
+      "left": 51.56
+     },
+     "learned": {
+      "front": 131.05,
+      "left": 51.56
+     },
+     "shielded": {
+      "front": 135.55,
+      "left": 51.56
+     }
+    },
+    {
+     "value": 40.0,
+     "in_training_range": false,
+     "analytic": {
+      "front": 148.44,
+      "left": 37.3
+     },
+     "learned": {
+      "front": 122.27,
+      "left": 37.3
+     },
+     "shielded": {
+      "front": 148.05,
+      "left": 37.3
+     }
+    }
+   ],
+   "friction": [
+    {
+     "value": 0.8,
+     "in_training_range": true,
+     "analytic": {
+      "front": 92.38,
+      "left": 44.34
+     },
+     "learned": {
+      "front": 91.8,
+      "left": 44.34
+     },
+     "shielded": {
+      "front": 91.8,
+      "left": 44.34
+     }
+    },
+    {
+     "value": 0.5,
+     "in_training_range": true,
+     "analytic": {
+      "front": 92.38,
+      "left": 44.34
+     },
+     "learned": {
+      "front": 91.8,
+      "left": 44.34
+     },
+     "shielded": {
+      "front": 91.8,
+      "left": 44.34
+     }
+    },
+    {
+     "value": 0.3,
+     "in_training_range": true,
+     "analytic": {
+      "front": 83.98,
+      "left": 36.91
+     },
+     "learned": {
+      "front": 83.98,
+      "left": 36.91
+     },
+     "shielded": {
+      "front": 83.98,
+      "left": 36.91
+     }
+    },
+    {
+     "value": 0.2,
+     "in_training_range": false,
+     "analytic": {
+      "front": 64.26,
+      "left": 36.91
+     },
+     "learned": {
+      "front": 64.26,
+      "left": 36.91
+     },
+     "shielded": {
+      "front": 64.26,
+      "left": 36.91
+     }
+    }
+   ]
+  },
+  "estimate": {
+   "statistic": "first fall on a 2-198 N\u00b7s grid (4 N\u00b7s steps), 8 s horizon",
+   "clean": {
+    "analytic": {
+     "front": 94.0,
+     "front-left": 66.0,
+     "left": 46.0
+    },
+    "learned": {
+     "front": 94.0,
+     "front-left": 66.0,
+     "left": 46.0
+    },
+    "shielded": {
+     "front": 94.0,
+     "front-left": 66.0,
+     "left": 46.0
+    }
+   },
+   "rows": [
+    {
+     "kind": "underestimate",
+     "size": 0.1,
+     "analytic": {
+      "front": 90.0,
+      "front-left": 62.0,
+      "left": 46.0
+     },
+     "learned": {
+      "front": 26.0,
+      "front-left": 62.0,
+      "left": 46.0
+     },
+     "shielded": {
+      "front": 86.0,
+      "front-left": 62.0,
+      "left": 46.0
+     }
+    },
+    {
+     "kind": "underestimate",
+     "size": 0.2,
+     "analytic": {
+      "front": 6.0,
+      "front-left": 6.0,
+      "left": 6.0
+     },
+     "learned": {
+      "front": 6.0,
+      "front-left": 30.0,
+      "left": 6.0
+     },
+     "shielded": {
+      "front": 46.0,
+      "front-left": 30.0,
+      "left": 6.0
+     }
+    },
+    {
+     "kind": "noise",
+     "size": 0.02,
+     "draws": 5,
+     "analytic": {
+      "front": 94.0,
+      "front-left": 66.0,
+      "left": 46.0
+     },
+     "analytic_range": {
+      "front": [
+       26.0,
+       94.0
+      ],
+      "front-left": [
+       34.0,
+       66.0
+      ],
+      "left": [
+       46.0,
+       46.0
+      ]
+     },
+     "learned": {
+      "front": 22.0,
+      "front-left": 50.0,
+      "left": 42.0
+     },
+     "learned_range": {
+      "front": [
+       22.0,
+       66.0
+      ],
+      "front-left": [
+       38.0,
+       66.0
+      ],
+      "left": [
+       34.0,
+       46.0
+      ]
+     },
+     "shielded": {
+      "front": 22.0,
+      "front-left": 50.0,
+      "left": 42.0
+     },
+     "shielded_range": {
+      "front": [
+       22.0,
+       86.0
+      ],
+      "front-left": [
+       38.0,
+       66.0
+      ],
+      "left": [
+       34.0,
+       46.0
+      ]
+     }
+    },
+    {
+     "kind": "noise",
+     "size": 0.05,
+     "draws": 5,
+     "analytic": {
+      "front": 14.0,
+      "front-left": 22.0,
+      "left": 26.0
+     },
+     "analytic_range": {
+      "front": [
+       14.0,
+       18.0
+      ],
+      "front-left": [
+       18.0,
+       22.0
+      ],
+      "left": [
+       26.0,
+       30.0
+      ]
+     },
+     "learned": {
+      "front": 14.0,
+      "front-left": 22.0,
+      "left": 26.0
+     },
+     "learned_range": {
+      "front": [
+       14.0,
+       18.0
+      ],
+      "front-left": [
+       18.0,
+       22.0
+      ],
+      "left": [
+       26.0,
+       26.0
+      ]
+     },
+     "shielded": {
+      "front": 14.0,
+      "front-left": 22.0,
+      "left": 26.0
+     },
+     "shielded_range": {
+      "front": [
+       14.0,
+       18.0
+      ],
+      "front-left": [
+       18.0,
+       22.0
+      ],
+      "left": [
+       26.0,
+       26.0
+      ]
+     }
+    }
+   ]
+  },
+  "holes": {
+   "front": {
+    "largest_survived": 91.5,
+    "holes": []
+   },
+   "front-left": {
+    "largest_survived": 62.0,
+    "holes": []
+   },
+   "left": {
+    "largest_survived": 44.0,
+    "holes": []
+   },
+   "rear": {
+    "largest_survived": 92.0,
+    "holes": []
+   }
+  }
+ },
+ "training": [
+  {
+   "round": 0,
+   "samples": 1981,
+   "mse": 0.0006839747801866867
+  },
+  {
+   "round": 1,
+   "samples": 3096,
+   "mse": 0.0006221234737121994
+  },
+  {
+   "round": 2,
+   "samples": 4121,
+   "mse": 0.000629200513823367
+  },
+  {
+   "round": 3,
+   "samples": 5141,
+   "mse": 0.0006984958667500907
+  },
+  {
+   "round": 4,
+   "samples": 6147,
+   "mse": 0.00040442423470734114
+  }
+ ],
+ "method": "imitation"
+}

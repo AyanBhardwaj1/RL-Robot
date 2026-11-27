@@ -267,6 +267,12 @@ policies here that actually step, eleven have holes, from single 0.5 N·s points
 55–64.5 N·s from the front; the PPO-fine-tuned policy has thirteen). The two reward-only policies have none
 only because they never learned to step. A robot that survives a hard shove and falls to a moderate one is
 exactly what a bisected envelope, or a job audit that samples shoves sparsely, can certify by mistake.
+
+Aiming 20% of each DAgger round at the published policy's holes (`--focus 0.2 --focus-holes`, shoves within
+2 N·s of each hole) and re-training closed all of them: the new policy has no holes in any direction, its
+first fall with clean inputs is 94 / 66 / 46 N·s, the same as the analytic controller, and it loses 1 job
+shift of 750. It also brought back the payload weakness the published seed did not have (88 of the expert's
+122 N·s from the front at 20 kg, against 121). One more trade, found because the whole audit ran again.
 **Under estimate errors the learned stepper is the fragile one**: a 10% underestimate or 2 cm of noise takes
 its first fall from 78 to around 20 N·s, while the analytic controller barely moves. **Here the shield
 helps**: falling back to the analytic step restores most of the 10% case (90 / 58 / 38) and some of the
