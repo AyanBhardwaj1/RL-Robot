@@ -454,9 +454,12 @@ def cmd_humanoid_rl(a: argparse.Namespace) -> int:
 
         print(f"Behaviour cloning from the capture-point controller, then {a.dagger} DAgger rounds")
         holes = None
-        if a.focus_holes:  # aim the focused share of each round at the holes an earlier audit found
-            found = json.loads(Path(a.focus_holes).read_text())["evaluation"]["holes"]
-            holes = {d: h["holes"] for d, h in found.items() if h["holes"]}
+        if a.focus_holes:  # aim the focused share of each round at the holes earlier audits found (all of them)
+            holes = {}
+            for f in a.focus_holes:
+                for d, h in json.loads(Path(f).read_text())["evaluation"]["holes"].items():
+                    holes.setdefault(d, []).extend(iv for iv in h["holes"] if iv not in holes.get(d, []))
+            holes = {d: iv for d, iv in holes.items() if iv}
         policy, history = imitate(episodes=a.episodes * 8, dagger_rounds=a.dagger, seed=a.seed, adv_eps=a.adv_eps,
                                   hidden=a.hidden, focus=a.focus, holes=holes, focus_mix=a.focus_mix)
         if a.finetune:  # then PPO on reward, from the cloned policy, with little exploration noise
@@ -669,7 +672,8 @@ def main(argv: list[str] | None = None) -> int:
                     help="--mode imitate: adversarial training, adding states perturbed by up to this many m or m/s")
     hr.add_argument("--history", help="with --policy: the training history JSON to publish alongside the audit")
     hr.add_argument("--hidden", type=int, default=64, help="--mode imitate: hidden units per layer")
-    hr.add_argument("--focus-holes", help="--mode imitate with --focus: aim at the holes in this evaluation.json")
+    hr.add_argument("--focus-holes", nargs="+",
+                    help="--mode imitate with --focus: aim at the holes in these evaluation.json files (accumulated)")
     hr.add_argument("--focus-mix", action="store_true",
                     help="with --focus-holes: split the focused share between the holes and heavy-load shoves")
     hr.add_argument("--focus", type=float, default=0.0,
