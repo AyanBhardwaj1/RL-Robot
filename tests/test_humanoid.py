@@ -391,3 +391,23 @@ def test_hip_strategy_is_off_by_default_and_helps_when_on():
     assert (a.recovered, a.steps, round(a.time_s, 3)) == (b.recovered, b.steps, round(b.time_s, 3))
     # more torque cannot beat the torso's angle limit: the swing just gets shorter
     assert breaking_point(-90.0, replace(base, hip_torque=400.0), iters=10) <= breaking_point(-90.0, hip, iters=10) + 2
+
+
+def test_conformal_alarm_threshold_keeps_its_false_alarm_guarantee():
+    import math
+
+    from breakpoint.fall_predict import conformal_threshold
+
+    rng = np.random.default_rng(0)
+
+    def episodes(n):  # recovered episodes with random score traces; the score is the first column
+        return [{"x": rng.normal(size=(20, 1)), "fell": False} for _ in range(n)]
+
+    fn = lambda x: x[:, 0]
+    alpha, rates = 0.1, []
+    for _ in range(200):
+        th = conformal_threshold(episodes(50), fn, alpha)
+        rates.append(np.mean([np.max(fn(e["x"])) >= th for e in episodes(50)]))
+    assert np.mean(rates) <= alpha + 0.015  # marginal guarantee, averaged over calibration draws
+    assert np.mean(rates) > alpha - 0.05  # and not wildly conservative
+    assert math.isinf(conformal_threshold(episodes(5), fn, 0.01))  # too few episodes: no finite threshold

@@ -172,7 +172,7 @@
         <li>Failures are explained from evidence, for example “fell 0.7 s after a 12 N·s shove from the right with slippery ground and a 3 kg payload”.</li>
         <li>Biped versus wheeled odds by job make the stability trade-off explicit.</li>
         <li><code>hazards.py</code>: every failure class becomes a hazard log entry with a measured frequency and 95% bound, severity, a 4×4 risk rating, mitigation and the command that re-verifies it. Top entry: wheeled base blocked on 45% of home-care routes (high risk); the wheel-legged hybrid cuts the same hazard to 9% (medium).</li>
-        <li><code>breakpoint/fall_predict.py</code>: a learned fall predictor that, at ≤ 1% false alarms, catches 91% of held-out falls with a 507 ms median lead time (a capture-point rule: 83%, 356 ms), long enough for a protective stop. It runs live in the humanoid lab.</li>
+        <li><code>breakpoint/fall_predict.py</code>: a learned fall predictor that, catches 91% of held-out falls with a 526 ms median lead time (a capture-point rule: 84%, 360 ms), long enough for a protective stop, with its alarm threshold set by split conformal calibration to a 1% false-alarm budget. It runs live in the humanoid lab.</li>
       </ul>
       <h3>Next I’d build</h3>
       <p>Trace each hazard to a requirement and a regression scenario, so a code change that raises a hazard’s measured rate fails CI.</p>

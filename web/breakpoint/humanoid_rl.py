@@ -101,7 +101,7 @@ class StepPolicy:
         """The actor alone (what a robot would run), for the browser lab: site/assets/policy.js."""
         return {"W": [w.tolist() for w in self.actor.W], "b": [b.tolist() for b in self.actor.b],
                 "obs_mean": self.obs_norm.mean.tolist(), "obs_var": self.obs_norm.var.tolist(), "mode": self.mode,
-                "max_residual": MAX_STEP_ABS if self.mode == "scratch" else MAX_RESIDUAL}
+                "max_residual": {"scratch": MAX_STEP_ABS, "hip": 1.0}.get(self.mode, MAX_RESIDUAL)}
 
     def save(self, path: str | Path) -> None:
         d = {f"actor_{k}": v for k, v in self.actor.state().items()}
@@ -232,17 +232,18 @@ def _episode(policy: StepPolicy, rng: np.random.Generator, cur: Curriculum, cfg:
 
     misses: list[float] = []
     rob, kw = controller(policy, stepper, robot, cfg.hip_torque)
-    r = recover(impulse, deg, rob, cond, on_touchdown=lambda e: misses.append(float(np.linalg.norm(e))), **kw)
+    r = recover(impulse, deg, rob, cond, on_touchdown=lambda e: misses.append(float(np.linalg.norm(e))),
+                explain_slip=False, **kw)  # no slip-explaining rerun: it would call the sampling stepper again
     cur.update(deg, r.recovered)
     if not obs_l:
         return [], r.recovered
     final = (1.0 if r.recovered else -1.0) - cfg.step_cost * len(obs_l)
     # dense shaping: each step is also scored by how far the capture point ended up from the foot it placed
     step_r = [-cfg.touchdown_cost * min(misses[i], 1.0) if i < len(misses) else 0.0 for i in range(len(obs_l))]
+    shaped = [-cfg.residual_cost * float(np.mean(np.clip(a, -1, 1) ** 2)) for a in act_l]
     out = []
     for i, (o, a, lp) in enumerate(zip(obs_l, act_l, logp_l)):
-        shaped = -cfg.residual_cost * float(np.mean(np.clip(a, -1, 1) ** 2))
-        ret = final + shaped + sum(step_r[i:])  # undiscounted return from this decision on (a few decisions at most)
+        ret = final + sum(shaped[i:]) + sum(step_r[i:])  # undiscounted return from this decision on (a few at most)
         out.append((o, np.concatenate([o, priv]), a, lp, ret, i == len(obs_l) - 1))
     return out, r.recovered
 
@@ -317,7 +318,7 @@ def train(cfg: RLConfig = RLConfig(), robot: Humanoid = Humanoid(), log=print, p
 
 def envelope_with(stepper, robot: Humanoid = Humanoid(), cond: Conditions = Conditions(), iters: int = 12,
                   slot: str = "stepper") -> dict:
-    return {k: _bisect(lambda j, d=d: recover(j, d, robot, cond, **{slot: stepper}).recovered, 200.0, iters)
+    return {k: _bisect(lambda j, d=d: recover(j, d, robot, cond, explain_slip=False, **{slot: stepper}).recovered, 200.0, iters)
             for k, d in DIRECTIONS.items()}
 
 
@@ -329,8 +330,8 @@ def paired_job_odds(stepper, trials: int = 150, seed: int = 0, robot: Humanoid =
         base_ok, new_ok = [], []
         for _ in range(trials):
             cond, imp, ang = prof.sample(rng)
-            base_ok.append(recover(imp, ang, robot, cond).recovered)
-            new_ok.append(recover(imp, ang, robot, cond, **{slot: stepper}).recovered)
+            base_ok.append(recover(imp, ang, robot, cond, explain_slip=False).recovered)
+            new_ok.append(recover(imp, ang, robot, cond, explain_slip=False, **{slot: stepper}).recovered)
         b, nw = np.array(base_ok), np.array(new_ok)
         fixed, broken = int(np.sum(~b & nw)), int(np.sum(b & ~nw))
         fixed_all += fixed
@@ -355,8 +356,9 @@ def evaluate(policy: StepPolicy, trials: int = 150, robot: Humanoid = Humanoid()
         out["envelope"]["no_hip"] = {k: breaking_point(d, robot) for k, d in DIRECTIONS.items()}
     if policy.mode == "scratch":  # where learning started: a policy that only steps in place
         out["envelope"]["in_place"] = envelope_with(lambda obs: -obs[8:10], robot)
-    elif attack:
+    if attack and policy.mode != "hip":  # the attack perturbs the footstep slot; a hip policy has none
         out["attack"] = observation_attack(policy, robot=robot)
+        out["shield"] = shield_report(policy, robot=robot, trials=trials)
     return out
 
 
@@ -437,17 +439,56 @@ def noisy_stepper(policy: StepPolicy, eps: float, seed: int = 0):
     return stepper
 
 
+# ---------------------------------------------------------------------------------------------------------
+# Runtime assurance (the Simplex architecture: Sha, 2001; Seto et al., 1998). A learned controller is allowed
+# to act only while a simple, verified monitor accepts its command; otherwise a trusted fallback takes over.
+# Here the monitor compares the learned footstep with the analytic capture-point footstep (which the robot
+# computes anyway, from its own state estimate) and hands control to the analytic step whenever the two
+# disagree by more than `tol` metres. The learned policy keeps authority where it agrees with physics, and an
+# observation attack can move the footstep by at most `tol` before the fallback takes it back.
+
+SHIELD_TOL = 0.10  # metres between the learned and analytic footsteps
+
+
+def shielded(stepper, tol: float = SHIELD_TOL, log: list | None = None):
+    """Wrap a footstep-correction stepper: corrections larger than tol fall back to the analytic step (zero)."""
+
+    def f(obs: np.ndarray) -> np.ndarray:
+        corr = np.asarray(stepper(obs), dtype=float)
+        ok = float(np.linalg.norm(corr)) <= tol
+        if log is not None:
+            log.append(ok)
+        return corr if ok else np.zeros(2)
+
+    return f
+
+
+def shield_report(policy: StepPolicy, robot: Humanoid = Humanoid(), trials: int = 150, tol: float = SHIELD_TOL,
+                  attack_eps: float = 0.02) -> dict:
+    """The learned stepper behind the shield: its envelope, how often it keeps authority, paired job odds, and
+    its breaking points under the same adversarial observation error as the unshielded attack."""
+    log: list[bool] = []
+    f = shielded(policy.deterministic(), tol, log)
+    env = envelope_with(f, robot)
+    log.clear()
+    jobs = paired_job_odds(f, trials=trials, robot=robot)
+    authority = float(np.mean(log)) if log else 0.0  # share of footsteps on job shifts the learned policy chose
+    att = observation_attack(policy, eps_list=(attack_eps,), robot=robot, shield=tol)["rows"][0]
+    return {"tolerance_m": tol, "envelope": env, "authority": round(authority, 3), "jobs": jobs, "attack": att}
+
+
 def observation_attack(policy: StepPolicy, eps_list=(0.0, 0.02, 0.05, 0.1), directions=("front", "left", "front-left"),
-                       robot: Humanoid = Humanoid(), iters: int = 10) -> dict:
-    """Breaking points under adversarial vs random observation errors of growing size."""
+                       robot: Humanoid = Humanoid(), iters: int = 10, shield: float | None = None) -> dict:
+    """Breaking points under adversarial vs random observation errors of growing size (optionally shielded)."""
     rows = []
+    wrap = (lambda g: shielded(g, shield)) if shield is not None else (lambda g: g)
     for eps in eps_list:
-        adv = adversarial_stepper(policy, eps) if eps else policy.deterministic()
-        rnd = noisy_stepper(policy, eps) if eps else policy.deterministic()
+        adv = wrap(adversarial_stepper(policy, eps) if eps else policy.deterministic())
+        rnd = wrap(noisy_stepper(policy, eps) if eps else policy.deterministic())
         rows.append({"eps": eps,
-                     "adversarial": {d: _bisect(lambda j, d=d, s=adv: recover(j, DIRECTIONS[d], robot, stepper=s).recovered, 200.0, iters)
+                     "adversarial": {d: _bisect(lambda j, d=d, s=adv: recover(j, DIRECTIONS[d], robot, stepper=s, explain_slip=False).recovered, 200.0, iters)
                                      for d in directions},
-                     "random": {d: _bisect(lambda j, d=d, s=rnd: recover(j, DIRECTIONS[d], robot, stepper=s).recovered, 200.0, iters)
+                     "random": {d: _bisect(lambda j, d=d, s=rnd: recover(j, DIRECTIONS[d], robot, stepper=s, explain_slip=False).recovered, 200.0, iters)
                                 for d in directions}})
     analytic = {d: breaking_point(DIRECTIONS[d], robot, iters=iters) for d in directions}
     return {"analytic": analytic, "rows": rows}

@@ -74,8 +74,9 @@ and the browser lab at `/humanoid`):
     a 2 cm adversarial observation error cuts its front limit from 43 to 25 N·s. Two curriculum lessons
     (shared scales and low floors both starve hard directions) are in `docs/research/`.
 - **Fall prediction** (`python -m breakpoint fall-predict`, and live in the lab). A logistic predictor on
-  simulated recoveries, at ≤ 1% false alarms, catches 91% of held-out falls with a 507 ms median lead time,
-  against 83% and 356 ms for a capture-point rule.
+  simulated recoveries catches 91% of held-out falls with a 526 ms median lead time, against 84% and 360 ms
+  for a capture-point rule, with its alarm threshold fixed in advance by split conformal calibration so false
+  alarms stay at about 1% (measured: 1.2%).
 - **Reach** (`--reach`, and a slider in the lab). Holding a tote further out shifts the centre of mass
   forward: with 20 kg, from 20 to 40 cm, front shoves get easier and rear shoves harder (87 → 74 N·s).
 - **Action chunking** (`python -m breakpoint chunking`). Physical-AI policies often run a chunk of actions

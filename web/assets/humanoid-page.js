@@ -325,14 +325,19 @@
     const rows = [["Capture point (analytic)", "analytic"], [MODE[1], "learned"]];
     if (ev.envelope.in_place) rows.unshift(["Stepping in place (before learning)", "in_place"]);
     if (ev.envelope.no_hip) rows.unshift(["No hip strategy", "no_hip"]);
+    const im = (d.other_modes || {}).imitation;
+    const envs = { ...ev.envelope, ...(im ? { imitation: im.envelope } : {}) };
+    if (im) rows.push(["Learned by imitation (cloning + DAgger)", "imitation"]);
     for (const [label, key] of rows) {
-      const e = ev.envelope[key], tr = document.createElement("tr");
+      const e = envs[key], tr = document.createElement("tr");
       tr.append(td(label), ...["front", "front-left", "left", "rear"].map((k) => td(n0.format(e[k]), "num")));
       tb.appendChild(tr);
     }
     const j = ev.jobs;
     const shifts = (n) => `${n} shift${n === 1 ? "" : "s"}`;
-    $("#rl-note").textContent = `Jobs, ${j.trials_per_job} paired shifts each: the learned policy saves ${shifts(j.fixed)} the analytic controller lost and loses ${shifts(j.broken)} it saved (sign test p ${j.p_value < 0.001 ? "< 0.001" : `= ${j.p_value}`}).`;
+    const p = (v) => (v < 0.001 ? "< 0.001" : `= ${v}`);
+    $("#rl-note").textContent = `Jobs, ${j.trials_per_job} paired shifts each: the learned policy saves ${shifts(j.fixed)} the analytic controller lost and loses ${shifts(j.broken)} it saved (sign test p ${p(j.p_value)}).`
+      + (im ? ` The same network trained by imitating the analytic controller instead of by reward: saves ${shifts(im.jobs_fixed)}, loses ${shifts(im.jobs_broken)} (p ${p(im.p_value)}), from ${n0.format(im.samples)} labelled states.` : "");
     const at = ev.attack, ta = $("#rl-attack tbody");
     if (at) {
       at.rows.forEach((r) => {
@@ -343,6 +348,12 @@
       });
       $("#rl-attack-note").textContent = `The analytic controller does not read these inputs: ${n0.format(at.analytic.front)} / ${n0.format(at.analytic.left)} N·s whatever the error. Adversarial errors are chosen to shorten the learned step (Shi et al., RSS 2024).`;
     } else { $("#rl-attack").hidden = true; }
+    const sh = ev.shield;
+    if (sh) { // Simplex-style runtime assurance (humanoid_rl.shield_report)
+      const a = sh.attack.adversarial, e = sh.envelope;
+      $("#rl-shield").textContent = `A monitor compares each learned footstep with the analytic capture-point step the robot computes anyway, and hands control to the analytic step when they differ by more than ${Math.round(sh.tolerance_m * 100)} cm (the Simplex architecture). Behind it the learned policy chooses ${pct.format(sh.authority)} of footsteps on job shifts; the envelope is ${n0.format(e.front)} N·s front and ${n0.format(e.left)} N·s side; on jobs it saves ${shifts(sh.jobs.fixed)} and loses ${shifts(sh.jobs.broken)} against the analytic controller; and a ±${Math.round(sh.attack.eps * 100)} cm adversarial error leaves ${n0.format(a.front)} / ${n0.format(a.left)} N·s.`;
+      $("#rl-shield").hidden = $("#rl-shield-title").hidden = false;
+    }
   }).catch(() => { $("#rl-table tbody").innerHTML = "<tr><td colspan=5>Run python -m breakpoint humanoid-rl to train and audit the policy.</td></tr>"; $("#rl-attack").hidden = true; });
 
   // ---------- action chunking (from python -m breakpoint chunking) ----------
@@ -446,7 +457,7 @@
   document.querySelectorAll('input[name="ctrl"]').forEach((c) => c.addEventListener("change", () => { refreshEnvelope(); shove(last.dir); }));
   if (window.BreakpointPolicy) {
     fetch("/assets/data/stepper.json").then((r) => (r.ok ? r.json() : null)).then((w) => {
-      if (!w) return;
+      if (!w || w.mode === "hip") return; // a hip policy commands the torso, not the footstep
       learned = window.BreakpointPolicy.makeStepper(w);
       syncLevers();
       if (new URLSearchParams(location.search).get("ctrl") === "learned") {

@@ -115,3 +115,57 @@ def test_hip_mode_policy_trains_and_is_audited_against_the_analytic_hip():
     ev = evaluate(pol, trials=4, attack=False)
     assert set(ev["envelope"]) == {"analytic", "learned", "no_hip"}
     assert ev["envelope"]["analytic"]["left"] > ev["envelope"]["no_hip"]["left"]
+
+
+def test_training_episodes_never_log_decisions_from_the_slip_explaining_rerun():
+    # a slip on a low-grip floor used to rerun the shove with the same (sampling, logging) stepper
+    from breakpoint.humanoid import Conditions, Humanoid, recover
+
+    calls = []
+    for imp in (60.0, 80.0, 100.0):
+        calls.clear()
+        r = recover(imp, 90.0, Humanoid(), Conditions(friction=0.3), stepper=lambda o: calls.append(1) or [0.0, 0.0],
+                    explain_slip=False)
+        assert len(calls) <= Humanoid().max_steps and r.time_s > 0
+
+
+def test_hip_swing_respects_the_friction_cone():
+    # the shifted pivot carries the ground force, so it may not need more friction than the floor has
+    import inspect
+    from dataclasses import replace
+
+    import breakpoint.humanoid as hm
+
+    src = inspect.getsource(hm.recover).replace("def recover(", "def recover_logged(").replace(
+        "        # integrate LIP (semi-implicit Euler)\n",
+        "        LOG.append(float(np.linalg.norm(x - p)) / max_offset)\n        # integrate LIP (semi-implicit Euler)\n")
+    ns = dict(vars(hm))
+    ns["LOG"] = log = []
+    exec(src, ns)
+    rob = replace(hm.Humanoid(), hip_torque=120.0)
+    for imp, deg in ((41.0, 90.0), (60.0, 0.0), (74.0, 180.0)):
+        log.clear()
+        if ns["recover_logged"](imp, deg, rob, hm.Conditions(friction=0.3)).recovered:
+            assert max(log) <= 1 + 1e-9
+
+
+def test_shield_hands_large_corrections_back_to_the_analytic_step():
+    from breakpoint.humanoid_rl import shielded
+
+    log = []
+    f = shielded(lambda o: np.array([0.3, 0.0]), tol=0.1, log=log)
+    g = shielded(lambda o: np.array([0.05, -0.02]), tol=0.1, log=log)
+    obs = np.zeros(10)
+    assert np.array_equal(f(obs), np.zeros(2)) and np.allclose(g(obs), [0.05, -0.02]) and log == [False, True]
+
+
+def test_shield_report_on_a_zero_policy_matches_the_analytic_controller():
+    from breakpoint.humanoid import DIRECTIONS, breaking_point
+    from breakpoint.humanoid_rl import StepPolicy, shield_report
+
+    pol = StepPolicy(seed=0)  # residual mode, ~zero output: always within tolerance
+    for layer in pol.actor.W:
+        layer[:] = 0.0
+    r = shield_report(pol, trials=3)
+    assert r["authority"] == 1.0 and r["jobs"]["fixed"] == r["jobs"]["broken"] == 0
+    assert abs(r["envelope"]["front"] - breaking_point(DIRECTIONS["front"])) < 1.0

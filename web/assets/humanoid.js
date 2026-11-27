@@ -95,6 +95,8 @@
       if (hipT0 !== null && t - hipT0 < 2 * hipT1) { // bang-bang torso swing shifts the centroidal moment pivot
         const sign = t - hipT0 < hipT1 ? 1 : -1, k = sign * hipAmp * robot.hip_torque / (m * G);
         px += k * hipDx; py += k * hipDy;
+        const off = norm(px - x, py - y); // friction limits the shifted pivot too (humanoid.py)
+        if (off > maxOff) { px = x + (px - x) * (maxOff / off); py = y + (py - y) * (maxOff / off); }
       }
       if (lat) {
         const j = tick % lat;

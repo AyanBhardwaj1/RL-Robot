@@ -15,6 +15,13 @@ taken) and says "falling" or not. Two predictors are compared on held-out episod
 
 For each alarm threshold: the false-alarm rate (share of episodes that recover but raise an alarm) and,
 on falls, the share caught and the median lead time (fall time minus first alarm).
+
+Choosing the threshold on the same episodes that report its false-alarm rate flatters it. The alarm
+threshold the lab ships is instead set by split conformal prediction (Vovk et al. 2005; Angelopoulos and
+Bates, arXiv:2107.07511) on a separate calibration set of recovered episodes: with ``n`` of them, the
+threshold just above the ``ceil((n+1)(1-a))``-th smallest per-episode peak score guarantees a false-alarm
+probability of at most ``a`` on a new episode from the same distribution, with no assumption about the
+model. The held-out test set then checks the guarantee and measures what it costs in catches and lead time.
 """
 
 from __future__ import annotations
@@ -116,38 +123,74 @@ def tradeoff(episodes: list[dict], score_fn, thresholds) -> list[dict]:
 
 
 def at_false_alarm(rows: list[dict], max_far: float) -> dict:
-    """The row with the longest median lead time among thresholds whose false-alarm rate is within budget."""
+    """Among thresholds within the false-alarm budget, the one that catches the most falls (then the longest lead)."""
     ok = [r for r in rows if r["false_alarm_rate"] <= max_far]
     return max(ok, key=lambda r: (r["catch_rate"], r["median_lead_ms"])) if ok else {}
+
+
+def conformal_threshold(calibration: list[dict], score_fn, alpha: float) -> float:
+    """Split-conformal alarm threshold: P(a new recovering episode raises an alarm) <= alpha.
+
+    The per-episode nonconformity score is the episode's peak alarm score. An alarm fires when a score
+    reaches the threshold, so the threshold sits just above the k-th smallest calibration peak,
+    k = ceil((n + 1)(1 - alpha)); if k > n no finite threshold carries the guarantee.
+    """
+    peaks = np.sort([float(np.max(score_fn(e["x"]))) for e in calibration if not e["fell"]])
+    n = len(peaks)
+    k = math.ceil((n + 1) * (1 - alpha))
+    return math.inf if k > n else float(np.nextafter(peaks[k - 1], math.inf))
 
 
 def compare(episodes_per_job: int = 120, seed: int = 0) -> dict:
     eps = dataset(episodes_per_job, seed)
     rng = np.random.default_rng(seed)
     idx = rng.permutation(len(eps))
-    cut = len(eps) * 2 // 3
-    train_eps, test_eps = [eps[i] for i in idx[:cut]], [eps[i] for i in idx[cut:]]
+    a, b = len(eps) // 2, len(eps) * 3 // 4
+    train_eps, cal_eps, test_eps = ([eps[i] for i in idx[:a]], [eps[i] for i in idx[a:b]], [eps[i] for i in idx[b:]])
     model = train_logistic(train_eps)
     rule = tradeoff(test_eps, lambda x: x[:, 2], np.linspace(0.05, 1.5, 59))
     learned = tradeoff(test_eps, lambda x: logistic_scores(model, x), np.linspace(0.05, 0.995, 96))
-    out = {"episodes": {"train": len(train_eps), "test": len(test_eps),
+    out = {"episodes": {"train": len(train_eps), "calibration": len(cal_eps), "test": len(test_eps),
+                        "calibration_recovered": sum(not e["fell"] for e in cal_eps),
                         "test_falls": sum(e["fell"] for e in test_eps)},
            "features": list(FEATURES), "weights": dict(zip(FEATURES, (float(v) for v in model["w"] / model["std"]))),
            "budgets": {}}
+    # "budgets": the best threshold chosen with hindsight on the test set (an upper bound on what is achievable)
     for far in (0.01, 0.05, 0.10):
         out["budgets"][f"{far:.0%}"] = {"rule": at_false_alarm(rule, far), "learned": at_false_alarm(learned, far)}
+    # "conformal": thresholds fixed on the calibration set before the test set is looked at
+    scorers = {"rule": lambda x: x[:, 2], "learned": lambda x: logistic_scores(model, x)}
+    out["conformal"] = {}
+    for far in (0.01, 0.05, 0.10):
+        row = {}
+        for name, fn in scorers.items():
+            th = conformal_threshold(cal_eps, fn, far)
+            row[name] = tradeoff(test_eps, fn, [th])[0] if math.isfinite(th) else {}
+        out["conformal"][f"{far:.0%}"] = row
     # everything the browser lab needs to run the predictor live (site/assets/humanoid-page.js)
+    th = conformal_threshold(cal_eps, scorers["learned"], 0.01)
     out["model"] = {"w": model["w"].tolist(), "b": float(model["b"]), "mean": model["mean"].tolist(),
-                    "std": model["std"].tolist(), "threshold": out["budgets"]["1%"]["learned"].get("threshold")}
+                    "std": model["std"].tolist(), "threshold": th if math.isfinite(th) else None,
+                    "threshold_rule": "split conformal, false alarms <= 1%"}
     return out
 
 
 def to_text(c: dict) -> str:
     e = c["episodes"]
-    lines = [f"Fall prediction · {e['train']} training and {e['test']} held-out episodes ({e['test_falls']} falls held out)", "",
+    lines = [(f"Fall prediction · {e['train']} training, {e.get('calibration', 0)} calibration and {e['test']} held-out "
+              f"episodes ({e['test_falls']} falls held out)"), "",
              f"  {'false alarms ≤':16s} {'capture-point rule':>34s}   {'learned (logistic)':>34s}"]
     for far, b in c["budgets"].items():
         def cell(r):
             return f"caught {r['catch_rate']:5.1%}, lead {r['median_lead_ms']:4.0f} ms" if r else "no threshold fits"
         lines.append(f"  {far:16s} {cell(b['rule']):>34s}   {cell(b['learned']):>34s}")
+    lines.append("  (above: thresholds picked with hindsight on the test set, an optimistic bound)")
+    if "conformal" in c:
+        lines += ["", (f"  thresholds fixed in advance by split conformal calibration ({e['calibration_recovered']} recovered "
+                       "calibration episodes); measured on the held-out test set:")]
+        for far, b in c["conformal"].items():
+            def cell2(r):
+                return (f"FAR {r['false_alarm_rate']:4.1%}, caught {r['catch_rate']:5.1%}, {r['median_lead_ms']:4.0f} ms"
+                        if r else "too few calibration episodes")
+            lines.append(f"  {far:16s} {cell2(b['rule']):>34s}   {cell2(b['learned']):>34s}")
     return "\n".join(lines)

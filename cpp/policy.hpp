@@ -28,6 +28,8 @@ class StepPolicyNet {
     if (!f) throw std::runtime_error("cannot open " + path);
     int layers = 0;
     f >> mode_ >> max_out_ >> layers;
+    if (mode_ != "residual" && mode_ != "scratch")  // a hip policy commands the torso, not the footstep
+      throw std::runtime_error("unsupported policy mode " + mode_ + " in " + path);
     for (double& v : mean_) f >> v;
     for (double& v : sd_) { f >> v; v = std::sqrt(v + 1e-8); }
     for (int l = 0; l < layers; ++l) {

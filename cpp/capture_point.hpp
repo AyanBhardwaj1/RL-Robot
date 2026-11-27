@@ -125,6 +125,8 @@ class CapturePointController {
       // bang-bang torso swing: the centroidal moment pivot moves by tau/(m g), forward then back
       const double k = (t_ - hip_t0_ < hip_t1_ ? 1.0 : -1.0) * hip_amp_ * r_.hip_torque / (m_ * kG);
       p = p + hip_dir_ * k;
+      const double off = (p - x_).norm();  // friction limits the shifted pivot too (humanoid.py)
+      if (off > r) p = x_ + (p - x_) * (r / off);
     }
     if (lat_) {
       const std::size_t j = tick_ % lat_;

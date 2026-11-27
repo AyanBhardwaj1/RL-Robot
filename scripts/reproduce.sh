@@ -42,3 +42,11 @@ python -m breakpoint design   --trials 150 --out runs/humanoid/levers.json
 python -m breakpoint fleet    --log runs/fleet/tote-handling.jsonl --out runs/fleet/tote-handling.json
 python -m breakpoint episodes --demo 200 --write-demo runs/episodes/teleop-demo.jsonl --out runs/episodes/teleop-demo.json
 python -m breakpoint chunking --out runs/humanoid/chunking.json
+
+# 6. humanoid learning: stepping from scratch by RL (published), the hip strategy by RL, stepping by imitation
+#    (behaviour cloning + DAgger, then PPO fine-tuning), the C++ export, and fall prediction
+python -m breakpoint humanoid-rl --mode scratch --iterations 250 --seed 5 --out runs/humanoid/rl
+python -m breakpoint humanoid-rl --mode hip --iterations 100 --seed 3 --out runs/humanoid/rl_hip
+python -m breakpoint humanoid-rl --mode imitate --episodes 150 --dagger 4 --finetune 120 --out runs/humanoid/rl_imitate
+python scripts/export_policy.py runs/humanoid/rl/stepper.npz runs/humanoid/rl/stepper.txt
+python -m breakpoint fall-predict --out runs/humanoid/fall_predict.json

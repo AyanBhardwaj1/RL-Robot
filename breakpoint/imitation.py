@@ -1,0 +1,82 @@
+"""Learning to step from demonstrations: behaviour cloning and DAgger from the capture-point controller.
+
+PPO with a sparse survive-or-fall reward learns stepping from scratch only slowly (see humanoid_rl.py and
+docs/research). Most current robot-learning systems start from demonstrations instead, then fine-tune.
+Here the analytic capture-point controller is the expert:
+
+* **Behaviour cloning.** Record (observation, expert footstep) pairs from simulated recoveries across the
+  job profiles and every shove direction, and fit the same actor network by least squares. The actor never
+  sees the expert's footstep as an input ("scratch" mode masks it); it must map body state to a step.
+* **DAgger** (Ross, Gordon and Bagnell, AISTATS 2011). A cloned policy drifts into states the expert never
+  visited, where it has no data. DAgger lets the learned policy act, labels the states it reaches with what
+  the expert would have done there, and retrains on everything. Here relabelling is free: every observation
+  already carries the analytic footstep for the state the policy is in.
+
+The result is audited exactly like the RL policies: envelopes and paired job odds against the expert.
+"""
+
+from __future__ import annotations
+
+import numpy as np
+
+from .humanoid import DIRECTIONS, JOBS, Conditions, Humanoid, breaking_point, recover
+from .humanoid_rl import MAX_STEP_ABS, StepPolicy
+from .nn import Adam
+
+
+def _shoves(rng: np.random.Generator, n: int, robot: Humanoid) -> list[tuple[float, float, Conditions]]:
+    """Job-profile conditions with shoves spread over every direction, from easy to past the expert's limit."""
+    env = {k: breaking_point(d, robot, iters=8) for k, d in DIRECTIONS.items()}
+    names = list(JOBS)
+    out = []
+    for _ in range(n):
+        cond, _, _ = JOBS[names[int(rng.integers(len(names)))]].sample(rng)
+        cond = Conditions(payload_kg=cond.payload_kg, friction=cond.friction, latency_s=cond.latency_s,
+                          actuator_strength=cond.actuator_strength, floor_slope_deg=cond.floor_slope_deg)
+        k = names_dir = list(DIRECTIONS)[int(rng.integers(len(DIRECTIONS)))]
+        deg = DIRECTIONS[names_dir] + rng.uniform(-22.5, 22.5)
+        out.append((float(env[k] * rng.uniform(0.4, 1.2)), float(deg), cond))
+    return out
+
+
+def collect(policy: StepPolicy | None, shoves, robot: Humanoid) -> tuple[np.ndarray, np.ndarray]:
+    """States visited and the expert's footstep there. With a policy, the policy acts (DAgger); else the expert."""
+    xs, ys = [], []
+
+    def stepper(obs: np.ndarray) -> np.ndarray:
+        xs.append(obs.copy())
+        ys.append(np.clip(obs[8:10] / MAX_STEP_ABS, -1.0, 1.0))  # the expert's step, in the actor's units
+        return np.zeros(2) if policy is None else policy.deterministic()(obs)
+
+    for imp, deg, cond in shoves:
+        recover(imp, deg, robot, cond, stepper=stepper, explain_slip=False)  # no rerun: it would log twice
+    return np.array(xs), np.array(ys)
+
+
+def fit(policy: StepPolicy, xs: np.ndarray, ys: np.ndarray, epochs: int = 200, lr: float = 3e-3, seed: int = 0) -> float:
+    """Least-squares regression of the actor's output onto the expert's step; returns the final mean squared error."""
+    feats = np.array([policy.features(x) for x in xs])
+    policy.obs_norm.update(feats)
+    xn = policy.obs_norm(feats)
+    opt = Adam(policy.actor.params(), lr=lr)
+    rng = np.random.default_rng(seed)
+    for _ in range(epochs):
+        for idx in np.array_split(rng.permutation(len(xn)), max(1, len(xn) // 256)):
+            out, acts = policy.actor.forward(xn[idx])
+            opt.step(policy.actor.backward(acts, 2 * (out - ys[idx]) / len(idx)))
+    return float(np.mean((policy.actor(xn) - ys) ** 2))
+
+
+def train(episodes: int = 600, dagger_rounds: int = 3, seed: int = 0, robot: Humanoid = Humanoid(), log=print) -> tuple:
+    rng = np.random.default_rng(seed)
+    policy = StepPolicy(seed=seed, mode="scratch")
+    xs, ys = collect(None, _shoves(rng, episodes, robot), robot)
+    history = [{"round": 0, "samples": len(xs), "mse": fit(policy, xs, ys, seed=seed)}]
+    log(f"  behaviour cloning: {len(xs)} expert states, mse {history[-1]['mse']:.4f}")
+    for r in range(1, dagger_rounds + 1):
+        nx, ny = collect(policy, _shoves(rng, episodes // 2, robot), robot)  # the policy acts; the expert labels
+        xs, ys = np.concatenate([xs, nx]), np.concatenate([ys, ny])
+        policy = StepPolicy(seed=seed + r, mode="scratch")  # refit from scratch on the aggregated data
+        history.append({"round": r, "samples": len(xs), "mse": fit(policy, xs, ys, seed=seed + r)})
+        log(f"  DAgger round {r}: {len(nx)} new states visited by the policy, {len(xs)} total, mse {history[-1]['mse']:.4f}")
+    return policy, history

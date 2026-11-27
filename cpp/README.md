@@ -47,4 +47,6 @@ stress axis.
 
 `policy.hpp` runs the learned stepping policy (the actor trained by `breakpoint humanoid-rl`) without
 allocation: a 10-64-64-2 network costs about 5 µs per forward pass at p50, a quarter of a percent of the
-2 ms control period, and matches Python to double precision (`tests/test_cpp.py`).
+2 ms control period, and matches Python to double precision (`tests/test_cpp.py`). It reads footstep
+policies (residual and from-scratch, including the imitation-trained one) and refuses a hip-strategy policy,
+which commands the torso rather than the footstep.

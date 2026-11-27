@@ -134,7 +134,8 @@ def _ticks(latency_s: float) -> int:
 
 
 def recover(impulse: float, direction_deg: float, robot: Humanoid = Humanoid(), cond: Conditions = Conditions(),
-            record: bool = False, horizon_s: float = 5.0, stepper=None, on_touchdown=None, hip=None) -> Recovery:
+            record: bool = False, horizon_s: float = 5.0, stepper=None, on_touchdown=None, hip=None,
+            explain_slip: bool = True) -> Recovery:
     """Simulate a CoM impulse (N·s) and the capture-point stepping controller.
 
     The robot starts in double support; the push lands on the CoM. The controller:
@@ -216,9 +217,9 @@ def recover(impulse: float, direction_deg: float, robot: Humanoid = Humanoid(), 
             rec.reason = f"slipped: needed friction {need / z:.2f} > {cond.friction:.2f}"
             # Attribute the cause honestly: a falling robot's foot always slips in the end. Only call it a
             # slip if the same shove would have been recovered on a floor with ample grip.
-            if cond.friction < GRIPPY:
+            if cond.friction < GRIPPY and explain_slip:
                 grippy = recover(impulse, direction_deg, robot, replace(cond, friction=GRIPPY), horizon_s=horizon_s,
-                                 stepper=stepper, hip=hip)  # (the counterfactual reports no touchdowns)
+                                 stepper=stepper, hip=hip, explain_slip=False)  # (reports no touchdowns)
                 if not grippy.recovered:  # the cause comes first; the event (steps, time) is this run's slip
                     rec.reason = f"{grippy.reason}: the foot slipped first, {t:.2f} s after the shove; ample grip would not have saved it"
             break
@@ -227,6 +228,11 @@ def recover(impulse: float, direction_deg: float, robot: Humanoid = Humanoid(), 
             # centroidal moment pivot (what drives the CoM) moves by tau/(m g), forward then back
             sign = 1.0 if t - hip_t0 < hip_t1 else -1.0
             p = p + sign * hip_amp * robot.hip_torque / (m * G) * hip_dir
+            # the ground force follows the shifted pivot, so friction limits it too: the controller caps the
+            # torso torque at what the floor can take (the pivot stays inside the friction disc around the CoM)
+            off = float(np.linalg.norm(p - x))
+            if off > max_offset:
+                p = x + (p - x) * (max_offset / off)
         if latency_steps:
             j = tick % latency_steps
             cop_sum = e_dt * cop_sum + (e_dt - 1.0) * p - e_n * (e_dt - 1.0) * cop_ring[j]

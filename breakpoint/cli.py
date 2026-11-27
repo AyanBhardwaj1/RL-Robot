@@ -447,7 +447,20 @@ def cmd_humanoid_rl(a: argparse.Namespace) -> int:
 
     out = Path(a.out)
     if a.policy:
-        policy, history = StepPolicy.load(a.policy), []
+        policy = StepPolicy.load(a.policy)
+        history = json.loads(Path(a.history).read_text()) if a.history else []
+    elif a.mode == "imitate":
+        from .imitation import train as imitate
+
+        print(f"Behaviour cloning from the capture-point controller, then {a.dagger} DAgger rounds")
+        policy, history = imitate(episodes=a.episodes * 8, dagger_rounds=a.dagger, seed=a.seed)
+        if a.finetune:  # then PPO on reward, from the cloned policy, with little exploration noise
+            print(f"PPO fine-tuning for {a.finetune} iterations")
+            policy.log_std[:] = -1.6
+            policy, ppo = train(RLConfig(iterations=a.finetune, episodes_per_iter=128, seed=a.seed + 7, mode="scratch",
+                                         lr=1e-4, start_scale=1.0, min_scale=0.7, residual_cost=0.0), policy=policy)
+            history = [*history, *ppo]
+        policy.save(out / "stepper.npz")
     else:
         print(f"Training a {a.mode} policy: {a.iterations} iterations x {a.episodes} episodes "
               "(asymmetric actor-critic PPO, job-profile domain randomisation, per-direction adversarial curriculum)")
@@ -637,9 +650,13 @@ def main(argv: list[str] | None = None) -> int:
     ch.set_defaults(fn=cmd_chunking)
 
     hr = sub.add_parser("humanoid-rl", help="train a learned residual stepping policy and audit it against the analytic one")
-    hr.add_argument("--mode", choices=("residual", "scratch", "hip"), default="residual",
+    hr.add_argument("--mode", choices=("residual", "scratch", "hip", "imitate"), default="residual",
                     help="residual: correct the analytic footstep; scratch: learn stepping with no analytic help; "
-                         "hip: learn the torso swing (hip strategy) on top of analytic stepping")
+                         "hip: learn the torso swing (hip strategy) on top of analytic stepping; "
+                         "imitate: behaviour cloning + DAgger from the analytic controller (a scratch-mode policy)")
+    hr.add_argument("--dagger", type=int, default=4, help="DAgger rounds for --mode imitate")
+    hr.add_argument("--finetune", type=int, default=0, help="PPO iterations after imitation (--mode imitate)")
+    hr.add_argument("--history", help="with --policy: the training history JSON to publish alongside the audit")
     hr.add_argument("--iterations", type=int, default=100)
     hr.add_argument("--episodes", type=int, default=128, help="episodes per PPO iteration")
     hr.add_argument("--seed", type=int, default=0)

@@ -126,13 +126,23 @@ envelope and an operational odds can disagree, which is why Breakpoint reports b
 `python -m breakpoint fall-predict` trains a logistic fall predictor on simulated recoveries from every
 job (features a robot could estimate: centre of mass and capture point relative to the support foot,
 capture-point speed, steps, time since the shove) and compares it with a hand-written rule (alarm when the
-capture point is far from the support foot). Held out, 200 episodes, 81 falls:
+capture point is far from the support foot).
 
-| False alarms at most | Capture-point rule | Learned |
+A threshold picked on the episodes that report its false-alarm rate flatters the predictor, so the episodes
+are split three ways: 300 to train, 150 to calibrate, 150 to test (68 falls). The alarm threshold is fixed
+on the calibration set by split conformal prediction ([Angelopoulos and Bates, arXiv:2107.07511](https://arxiv.org/abs/2107.07511)):
+with n recovered calibration episodes, the threshold just above the ceil((n+1)(1-a))-th smallest per-episode
+peak score guarantees, for any model, that a new recovering episode from the same distribution raises a
+false alarm with probability at most a. Measured on the untouched test set:
+
+| False-alarm budget | Capture-point rule | Learned |
 |---|---|---|
-| 1% | catches 83%, median lead 356 ms | catches 91%, median lead 507 ms |
-| 5% | 83%, 380 ms | 94%, 539 ms |
-| 10% | 89%, 428 ms | 95%, 590 ms |
+| 1% | 1.2% false alarms, catches 84%, median lead 360 ms | 1.2% false alarms, catches 91%, median lead 526 ms |
+| 5% | 4.9%, 84%, 390 ms | 3.7%, 96%, 570 ms |
+| 10% | 13.4%, 96%, 512 ms | 11.0%, 96%, 610 ms |
+
+The guarantee is on average over calibration draws, so one test set can land a little above it (1 and 11
+false alarms in 82 recovered test episodes, against budgets of 1% and 10%). The lab ships the 1% threshold.
 
 Earlier warning costs false alarms, the trade-off Kalyanakrishnan and Goswami formalised
 ([AAAI 2010](https://ojs.aaai.org/index.php/AAAI/article/view/18815)). For scale, a recent GRU predictor on a
