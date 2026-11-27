@@ -28,15 +28,17 @@
     hip: () => ({ hip_torque: 120 }), // pendulum plus flywheel: a torso swing shifts the centroidal moment pivot
   };
   // the learned residual stepping policy (python -m breakpoint humanoid-rl), loaded from stepper.json
-  let learned = null;
-  const useLearned = () => !!learned && (document.querySelector('input[name="ctrl"]:checked') || {}).value === "learned";
+  let learned = null, hardened = null; // published imitation stepper; the adversarially trained one
+  const ctrlValue = () => (document.querySelector('input[name="ctrl"]:checked') || {}).value;
+  const useLearned = () => (ctrlValue() === "learned" && !!learned) || (ctrlValue() === "hardened" && !!hardened);
   function biped() {
     const on = [...document.querySelectorAll('input[name="lever"]:checked')].map((i) => i.value);
     const r = on.reduce((acc, k) => Object.assign(acc, LEVERS[k](acc)), Object.assign({}, H.BIPED, { kind: "biped" }));
     if (useLearned()) {
       const t = new Set([...document.querySelectorAll('input[name="ltest"]:checked')].map((i) => i.value));
       const P = window.BreakpointPolicy;
-      let s = t.has("attack") ? P.adversarialStepper(learned, 0.02) : learned; // humanoid_rl.adversarial_stepper
+      const net = ctrlValue() === "hardened" ? hardened : learned;
+      let s = t.has("attack") ? P.adversarialStepper(net, 0.02) : net; // humanoid_rl.adversarial_stepper
       if (t.has("shield")) s = P.shielded(s, r, 0.10); // humanoid_rl.shielded: Simplex-style runtime assurance
       r.stepper = s;
     }
@@ -498,12 +500,25 @@
   });
   const syncLevers = () => {
     document.querySelectorAll('input[name="lever"]').forEach((c) => { c.disabled = onWheels(); });
-    document.querySelectorAll('input[name="ctrl"]').forEach((c) => { c.disabled = onWheels() || (c.value === "learned" && !learned); });
+    document.querySelectorAll('input[name="ctrl"]').forEach((c) => {
+      c.disabled = onWheels() || (c.value === "learned" && !learned) || (c.value === "hardened" && !hardened);
+    });
     document.querySelectorAll('input[name="ltest"]').forEach((c) => { c.disabled = onWheels() || !useLearned(); });
   };
   document.querySelectorAll('input[name="ctrl"]').forEach((c) => c.addEventListener("change", () => { syncLevers(); refreshEnvelope(); shove(last.dir); }));
   document.querySelectorAll('input[name="ltest"]').forEach((c) => c.addEventListener("change", () => { refreshEnvelope(); shove(last.dir); }));
   if (window.BreakpointPolicy) {
+    fetch("/assets/data/stepper_hardened.json").then((r) => (r.ok ? r.json() : null)).then((w) => {
+      if (!w || w.mode === "hip") return;
+      hardened = window.BreakpointPolicy.makeStepper(w);
+      syncLevers();
+      if (new URLSearchParams(location.search).get("ctrl") === "hardened") {
+        document.querySelector('input[name="ctrl"][value="hardened"]').checked = true;
+        const lt = (new URLSearchParams(location.search).get("ltest") || "").split(",");
+        document.querySelectorAll('input[name="ltest"]').forEach((c) => { c.checked = lt.includes(c.value); });
+        syncLevers(); refreshEnvelope(); shove(last.dir);
+      }
+    }).catch(() => {});
     fetch("/assets/data/stepper.json").then((r) => (r.ok ? r.json() : null)).then((w) => {
       if (!w || w.mode === "hip") return; // a hip policy commands the torso, not the footstep
       learned = window.BreakpointPolicy.makeStepper(w);
@@ -580,7 +595,7 @@
     SLIDERS.forEach((id) => { const el = $("#" + id); if (el.value !== el.defaultValue) q.set(id, el.value); });
     if (onWheels()) q.set("body", bodyKind());
     if (useLearned()) {
-      q.set("ctrl", "learned");
+      q.set("ctrl", ctrlValue());
       const lt = [...document.querySelectorAll('input[name="ltest"]:checked')].map((i) => i.value);
       if (lt.length) q.set("ltest", lt.join(","));
     }
