@@ -80,9 +80,11 @@ and the browser lab at `/humanoid`):
     controller) reverses it: an estimator that underestimates the fall by 20% topples the analytic controller
     at 5 N·s while the learned stepper holds 66, and the shield, trusting the corrupted reference, drags the
     learned stepper down to 5. A shield is only as good as the estimate behind it.
-  - *Out of distribution*: inside the training range, 8- to 64-unit networks look alike; with a 40 kg load
-    (training stopped at 25 kg) the published one holds 146 of the expert's 148 N·s front and the others
-    83–108. The reward-only policy falls with a 40 kg load and no shove at all.
+  - *What the job audit misses*: three seeds of the published recipe agree on envelope and job odds, but two
+    of them keep only 79–80 of the expert's 122 N·s front with a 20 kg load, inside the training range; the
+    750 sampled shifts rarely pair a heavy load with a near-limit front shove, the payload sweep caught it.
+    Network size behaves the same way (8 to 64 units alike in range, 83–146 of 148 N·s at 40 kg). The
+    reward-only policy falls with a 40 kg load and no shove at all.
   - *Residual* (correct the capture-point footstep): nothing to win, since every side-shove step is already
     at the 40 cm reach limit. *Hip strategy* (a torso swing shifts the centroidal moment pivot): the analytic
     rule lifts the envelope 4–10%; a learned hip policy matches it and adds about 5% on the diagonals.

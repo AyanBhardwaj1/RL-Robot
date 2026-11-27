@@ -161,6 +161,15 @@ from the front, and the others 83–108. These are single runs, so this is not "
 but it is why the audit sweeps past the training range: policies that pass every in-distribution test can
 still differ by 40% just outside it.
 
+**Seeds.** Two more seeds of the published recipe (64 units) agree on everything the job audit measures:
+envelope 91–92 / 62–63 / 44, and 0 saved / 2 lost and 1 saved / 2 lost of 750 shifts (published seed:
+0 / 4; none significant). They disagree on payload. The published seed tracks the expert at every payload;
+seeds 1 and 2 hold only 79–80 of the expert's 122 N·s from the front at 20 kg, inside the training range,
+and seed 1 only 83 of 148 at 40 kg. The 750 sampled job shifts did not catch this, because few of them
+pair a heavy load with a front shove near the limit; the payload sweep did. So "the imitation generalises"
+is true of one seed, not of the recipe, and a learned controller needs a sweep over the conditions it will
+meet, not only a sample of shifts.
+
 ### A learned stepper is fragile; a shield and adversarial training each help
 
 An adversarial error of 2 cm in each of the network's inputs (centre of mass, velocity and the
