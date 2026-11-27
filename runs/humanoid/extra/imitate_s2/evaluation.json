@@ -530,6 +530,29 @@
      }
     }
    ]
+  },
+  "holes": {
+   "front": {
+    "largest_survived": 91.0,
+    "holes": [
+     [
+      55.0,
+      64.5
+     ]
+    ]
+   },
+   "front-left": {
+    "largest_survived": 62.0,
+    "holes": []
+   },
+   "left": {
+    "largest_survived": 44.0,
+    "holes": []
+   },
+   "rear": {
+    "largest_survived": 89.0,
+    "holes": []
+   }
   }
  },
  "training": [

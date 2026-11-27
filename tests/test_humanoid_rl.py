@@ -234,3 +234,16 @@ def test_first_fall_finds_a_hole_bisection_would_skip():
     assert first_fall(survives, grid=range(2, 202, 4)) == 30
     # and a zero error is no error
     assert recover(50, 180, estimate_error=lambda d: np.zeros(2)).steps == recover(50, 180).steps
+
+
+def test_hole_scan_finds_none_for_the_analytic_controller_and_reports_intervals():
+    from breakpoint.humanoid_rl import hole_scan
+
+    h = hole_scan(None, directions=("left",), step=2.0, hi=60.0)
+    assert h["left"]["holes"] == [] and 40 <= h["left"]["largest_survived"] <= 46
+    # a stepper that sabotages mid-size shoves only: the scan must report the gap
+    def bad(o):
+        speed = float(np.hypot(o[2], o[3]))
+        return np.zeros(2) if not 0.54 < speed < 0.57 else -o[8:10]  # only the 40 N·s shove: step in place
+    hb = hole_scan(bad, directions=("left",), step=2.0, hi=60.0)
+    assert hb["left"]["holes"] == [[40.0, 40.0]] and hb["left"]["largest_survived"] >= 42, hb

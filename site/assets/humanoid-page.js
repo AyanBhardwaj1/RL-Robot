@@ -363,6 +363,15 @@
       + (im && d.method === "imitation" && im.finetune_iterations ? ` Fine-tuned afterwards by PPO (${im.finetune_iterations} iterations), its front limit falls from ${n0.format(ev.envelope.learned.front)} to ${n0.format(im.envelope.front)} N·s and on jobs it saves ${shifts(im.jobs_fixed)} and loses ${shifts(im.jobs_broken)} (p ${p(im.p_value)}): reward fine-tuning made a good imitation worse.` : "")
       + (im && d.method !== "imitation" ? ` The same network trained by imitating the analytic controller instead of by reward: saves ${shifts(im.jobs_fixed)}, loses ${shifts(im.jobs_broken)} (p ${p(im.p_value)}), from ${n0.format(im.samples)} labelled states.` : "")
       + (sc ? ` Trained by reward alone from stepping in place, it saves ${shifts(sc.jobs_fixed)} and loses ${shifts(sc.jobs_broken)} (p ${p(sc.p_value)}).` : "");
+    if (ev.holes) { // humanoid_rl.hole_scan: every shove at 0.5 N·s steps, not a bisection
+      const NAMES = { front: "the front", "front-left": "the front-left", left: "the left", rear: "the rear" };
+      const found = Object.entries(ev.holes).filter(([, h]) => h.holes.length);
+      $("#rl-holes").textContent = found.length
+        ? `Scanning every shove in 0.5 N·s steps instead of bisecting finds holes: ${found.map(([d, h]) => `from ${NAMES[d] || d} it survives up to ${n0.format(h.largest_survived)} N·s but falls at ${h.holes.map(([a, b]) => (a === b ? `${a}` : `${a}–${b}`)).join(", ")} N·s`).join("; ")}. The analytic controller has none, and a bisected envelope steps right over them.`
+        : "Scanning every shove in 0.5 N·s steps finds no holes below the envelope.";
+      $("#rl-holes").hidden = false;
+      if ((ev.holes.rear || { holes: [] }).holes.some(([a, b]) => a <= 33 && 33 <= b)) $("#rl-holes-try").hidden = false;
+    }
     const at = ev.attack, ta = $("#rl-attack tbody");
     if (at) {
       at.rows.forEach((r) => {

@@ -365,6 +365,7 @@ def evaluate(policy: StepPolicy, trials: int = 150, robot: Humanoid = Humanoid()
         out["shield"] = shield_report(policy, robot=robot, trials=trials)
         out["ood"] = ood_sweep(policy, robot=robot)
         out["estimate"] = estimate_attack(policy, robot=robot)
+        out["holes"] = hole_scan(policy.deterministic(), robot=robot)
     return out
 
 
@@ -411,6 +412,11 @@ def to_text(ev: dict) -> str:
         for r in ev["estimate"]["rows"]:
             what = f"underestimate {r['size']:.0%}" if r["kind"] == "underestimate" else f"noise ±{r['size'] * 100:.0f} cm"
             lines.append(f"    {what:18s} " + " | ".join(fdl(r[k]) for k in ("analytic", "learned", "shielded")))
+    if "holes" in ev:
+        lines += ["", "  holes (falls below the largest shove survived, 0.5 N·s scan):"]
+        for d, h in ev["holes"].items():
+            iv = ", ".join(f"{a:.1f}–{b:.1f}" for a, b in h["holes"]) or "none"
+            lines.append(f"    {d:11s} survives up to {h['largest_survived']:.1f} N·s; falls at {iv}")
     return "\n".join(lines)
 
 
@@ -635,3 +641,26 @@ def estimate_attack(policy: StepPolicy, fractions=(0.1, 0.2), noise=(0.02, 0.05)
         rows.append(row)
     clean = {name: falls(lambda: None, kw) for name, kw in ctrl.items()}
     return {"statistic": "first fall on a 2-198 N·s grid (4 N·s steps), 8 s horizon", "clean": clean, "rows": rows}
+
+
+def hole_scan(stepper, robot: Humanoid = Humanoid(), directions=("front", "front-left", "left", "rear"),
+              step: float = 0.5, hi: float = 120.0) -> dict:
+    """Every shove from `step` to `hi` N·s in `step` increments: the largest one survived, and the intervals
+    below it where the controller falls anyway (holes a bisected envelope steps over)."""
+    kw = {} if stepper is None else {"stepper": stepper}
+    out = {}
+    for d in directions:
+        grid = np.arange(step, hi, step)
+        ok = [recover(float(j), DIRECTIONS[d], robot, explain_slip=False, **kw).recovered for j in grid]
+        last = max((float(g) for g, o in zip(grid, ok) if o), default=0.0)
+        holes, start = [], None
+        for g, o in zip(grid, ok):
+            if g > last:
+                break
+            if not o and start is None:
+                start = float(g)
+            if o and start is not None:
+                holes.append([start, float(g) - step])
+                start = None
+        out[d] = {"largest_survived": last, "holes": holes}
+    return out

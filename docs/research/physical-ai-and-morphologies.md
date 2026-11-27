@@ -258,6 +258,15 @@ only trustworthy for a controller whose success set is known to be monotonic, wh
 A grid has the opposite blind spot: the adversarially trained stepper's first fall on the grid is 94 N·s
 from the front, yet bisection found a failure at 82, inside a gap between grid points. Neither search
 proves a policy safe below a number; together they bracket it.
+
+`hole_scan` takes the brute-force route: every shove from 0.5 to 120 N·s in 0.5 N·s steps, in four
+directions, clean inputs. The analytic controller has no holes. The published stepper survives up to 92 N·s
+from the rear but falls between 30.5 and 36, and from the front it falls between 76.5 and 79; the
+adversarially trained one has six holes; seed 1 of the published recipe has none. Across all twelve learned
+policies here that actually step, eleven have holes, from single 0.5 N·s points to wide bands (seed 2:
+55–64.5 N·s from the front; the PPO-fine-tuned policy has thirteen). The two reward-only policies have none
+only because they never learned to step. A robot that survives a hard shove and falls to a moderate one is
+exactly what a bisected envelope, or a job audit that samples shoves sparsely, can certify by mistake.
 **Under estimate errors the learned stepper is the fragile one**: a 10% underestimate or 2 cm of noise takes
 its first fall from 78 to around 20 N·s, while the analytic controller barely moves. **Here the shield
 helps**: falling back to the analytic step restores most of the 10% case (90 / 58 / 38) and some of the

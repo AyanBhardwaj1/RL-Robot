@@ -80,7 +80,9 @@ and the browser lab at `/humanoid`):
     first fall on a grid (bisection can skip holes; a review caught it doing so): the learned stepper first
     falls at 78 N·s from the front even with clean inputs (its bisected limit, 92, hides a hole), and at
     18 N·s if the estimator underestimates the fall by 10%, where the analytic controller holds 90; the
-    shield restores 90.
+    shield restores 90. A brute-force scan (every 0.5 N·s) finds the holes: the published stepper survives
+    92 N·s from the rear but falls between 30.5 and 36, and 11 of the 12 learned policies that step have
+    such holes (only one seed is clean).
   - *What the job audit misses*: three seeds of the published recipe agree on envelope and job odds, but two
     of them keep only 79–80 of the expert's 122 N·s front with a 20 kg load, inside the training range; the
     750 sampled shifts rarely pair a heavy load with a near-limit front shove, the payload sweep caught it.
