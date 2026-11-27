@@ -65,3 +65,13 @@ def test_hole_shoves_land_in_and_around_the_holes():
     sh = _hole_shoves(np.random.default_rng(0), 20, {"rear": [[30.5, 36.0]]})
     assert all(28.5 <= i <= 38.0 for i, _, _ in sh)
     assert all(abs(d - DIRECTIONS["rear"]) <= 5 for _, d, _ in sh)
+
+
+def test_keep_best_prefers_the_converged_round_over_a_regressing_one():
+    from breakpoint.imitation import keep_best
+
+    e = "runs/humanoid/extra/"
+    rounds = [e + f"{n}/evaluation.json" for n in ("imitate_s2", "imitate_s2_holes_payload", "imitate_s2_holes_payload_r2",
+                                                    "imitate_s2_accumulated", "imitate_s2_accumulated_r4",
+                                                    "imitate_s2_accumulated_r5_adv2")]
+    assert keep_best(rounds).endswith("imitate_s2_accumulated_r4/evaluation.json")

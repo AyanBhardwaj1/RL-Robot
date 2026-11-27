@@ -323,7 +323,10 @@ jobs, but brought back three small holes (rear 25.5–28, side 41.5–42, front 
 almost everything: 12 job shifts lost (p < 0.001), three holes, a fall with a 40 kg load and no shove at all,
 and the front attack limit back to 25 N·s. More rounds and more objectives are not monotone progress; round
 4 (no adversarial training) remains the best candidate, and the loop needs a rule for keeping the best
-policy so far, as the quadruped lab's hardening loop already has.
+policy so far, as the quadruped lab's hardening loop already has. `imitation.keep_best` is that rule: rank
+audited policies by holes, then by job shifts lost only when the sign test is significant, then by the
+shortfall against the analytic controller in clean first fall and under a 10% estimate error. Over seed 2's
+seven rounds it keeps round 4 (no holes, no significant job loss, 4 N·s total shortfall).
 **Under estimate errors the learned stepper is the fragile one**: a 10% underestimate or 2 cm of noise takes
 its first fall from 78 to around 20 N·s, while the analytic controller barely moves. **Here the shield
 helps**: falling back to the analytic step restores most of the 10% case (90 / 58 / 38) and some of the

@@ -131,3 +131,32 @@ def train(episodes: int = 600, dagger_rounds: int = 3, seed: int = 0, robot: Hum
         history.append({"round": r, "samples": len(xs), "mse": fit(policy, xs, ys, seed=seed + r)})
         log(f"  DAgger round {r}: {len(nx)} new states visited by the policy, {len(xs)} total, mse {history[-1]['mse']:.4f}")
     return policy, history
+
+
+def audit_score(ev: dict) -> tuple:
+    """Rank an audited stepper (humanoid_rl.evaluate output) for a keep-the-best rule; smaller is better.
+
+    In order: number of holes (certain failures), then job shifts lost minus saved but only when the paired
+    sign test is significant (p < 0.05; a difference of one or two shifts is noise), then the shortfall against
+    the analytic controller in the clean first fall and under the 10% estimate error, summed over directions.
+    A new round of audit-driven training replaces the kept policy only if it scores better, so a regressing
+    round (as the fifth round in docs/research did) cannot displace a good one.
+    """
+    j = ev["jobs"]
+    jobs = (j["broken"] - j["fixed"]) if j["p_value"] < 0.05 else 0
+    holes = sum(len(h["holes"]) for h in ev.get("holes", {}).values())
+    est = ev.get("estimate", {})
+    short = 0.0
+    if est:
+        ref = est["clean"]["analytic"]
+        rows = [est["clean"]["learned"]] + [r["learned"] for r in est["rows"] if r["kind"] == "underestimate" and r["size"] <= 0.1]
+        short = sum(max(0.0, ref[d] - r[d]) for r in rows for d in ref)
+    return (holes, jobs, round(short, 1))
+
+
+def keep_best(paths) -> str:
+    """The evaluation.json among `paths` with the best audit_score."""
+    import json
+    from pathlib import Path
+
+    return min(paths, key=lambda p: audit_score(json.loads(Path(p).read_text())["evaluation"]))
