@@ -287,6 +287,12 @@ Aiming at both weak spots at once (`--focus 0.3 --focus-mix`: half the aimed sho
 It has no holes, loses no shift, and is as robust as the analytic controller to a 10% estimate error, but
 it falls short at 30 kg, a load its targeted data covered. The lab keeps the published policy; this one is
 the next candidate, with its 30 kg weakness as the thing to fix. Each row is a single run.
+
+The recipe does not reliably converge. On seed 2, aiming at that seed's own hole (55–64.5 N·s from the
+front) and at heavy loads closed the hole and fixed 20 kg (118 of 122), but opened a new hole at 38–39 N·s
+from the front, left 40 kg weak (83 of 148), and the policy first falls at 10 N·s on the diagonal under a
+10% estimate error; jobs 1 saved / 3 lost. Targeted data fixes the failures it is aimed at and can create
+new ones nearby, so audit-driven training is a loop that has to be run to a fixed point, not a single step.
 **Under estimate errors the learned stepper is the fragile one**: a 10% underestimate or 2 cm of noise takes
 its first fall from 78 to around 20 N·s, while the analytic controller barely moves. **Here the shield
 helps**: falling back to the analytic step restores most of the 10% case (90 / 58 / 38) and some of the
