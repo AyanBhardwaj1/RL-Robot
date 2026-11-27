@@ -96,3 +96,27 @@ def test_cpp_hip_strategy_matches_python(binary, imp, deg, lat, payload, mu):
     py = recover(imp, deg, replace(Humanoid(), hip_torque=120.0), Conditions(latency_s=lat, payload_kg=payload, friction=mu))
     assert got["recovered"] == py.recovered and got["steps"] == py.steps
     assert got["time_s"] == pytest.approx(py.time_s, abs=0.003)
+
+
+@pytest.mark.parametrize("mode", ["residual", "scratch"])
+def test_cpp_learned_policy_matches_python(binary, tmp_path, mode):
+    import importlib.util
+
+    import numpy as np
+
+    from breakpoint.humanoid_rl import StepPolicy
+
+    pol = StepPolicy(seed=9, hidden=16, mode=mode)
+    rng = np.random.default_rng(3)
+    pol.obs_norm.update(rng.standard_normal((40, 10)))
+    pol.actor.W[-1] *= 30  # exercise the output clipping too
+    pol.save(tmp_path / "p.npz")
+    spec = importlib.util.spec_from_file_location("export_policy", CPP.parent / "scripts" / "export_policy.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    mod.export(tmp_path / "p.npz", tmp_path / "p.txt")
+    for obs in rng.standard_normal((4, 10)):
+        got = run(binary, "policy", tmp_path / "p.txt", *obs.tolist())
+        assert np.allclose(got, pol.deterministic()(obs), atol=1e-12)
+    b = run(binary, "bench-policy", tmp_path / "p.txt", 500)
+    assert b["mode"] == mode and b["forward_us_p99"] < 500

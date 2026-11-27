@@ -25,6 +25,8 @@ cmake -S cpp -B build-cpp && cmake --build build-cpp
 ./build-cpp/breakpoint_cp envelope 0.2          # breaking points with 200 ms of latency
 ./build-cpp/breakpoint_cp bench 2               # 500 Hz loop: step cost and wake-up jitter
 ./build-cpp/breakpoint_cp bench 2 wheel-legged  # the same for a wheeled body (all three step in under 1 µs at p50)
+python scripts/export_policy.py runs/humanoid/rl/stepper.npz runs/humanoid/rl/stepper.txt
+./build-cpp/breakpoint_cp bench-policy runs/humanoid/rl/stepper.txt   # learned stepper forward pass: about 5 µs
 ```
 
 ## What the benchmark shows
@@ -42,3 +44,7 @@ wake-up in a 3 s run ranged from 1.9 ms to 15 ms, i.e. up to seven whole control
 spread between runs is itself the finding: on a stock kernel the worst case is not even repeatable. That is why real-time controllers run on a PREEMPT_RT kernel
 with an isolated core and a real-time scheduling class, and why the humanoid lab treats latency as a
 stress axis.
+
+`policy.hpp` runs the learned stepping policy (the actor trained by `breakpoint humanoid-rl`) without
+allocation: a 10-64-64-2 network costs about 5 µs per forward pass at p50, a quarter of a percent of the
+2 ms control period, and matches Python to double precision (`tests/test_cpp.py`).

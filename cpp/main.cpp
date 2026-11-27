@@ -2,6 +2,8 @@
 //
 //   breakpoint_cp recover <impulse> <direction_deg> [latency_s] [payload_kg] [friction] [hip_torque]
 //   breakpoint_cp recover-wheeled <impulse> <direction_deg> [latency_s] [payload_kg] [friction] [wheeled|wheel-legged]
+//   breakpoint_cp policy <stepper.txt> o1 .. o10         # learned footstep correction for one observation
+//   breakpoint_cp bench-policy <stepper.txt> [n]         # cost of one forward pass of the learned stepper
 //   breakpoint_cp envelope [latency_s]
 //   breakpoint_cp bench [seconds] [biped|wheeled|wheel-legged]   # 500 Hz loop: step cost and wake-up jitter
 #include <chrono>
@@ -13,6 +15,7 @@
 #include <algorithm>
 
 #include "capture_point.hpp"
+#include "policy.hpp"
 
 using namespace breakpoint;
 
@@ -48,6 +51,36 @@ int main(int argc, char** argv) {
     const Result r = recover_wheeled(std::atof(argv[2]), std::atof(argv[3]), base, cond_from(argc, argv, 4));
     std::printf("{\"recovered\": %s, \"steps\": %d, \"reason\": \"%s\", \"time_s\": %.3f}\n",
                 r.recovered ? "true" : "false", r.steps, r.reason.c_str(), r.time_s);
+    return 0;
+  }
+  if (!std::strcmp(argv[1], "policy") && argc >= 13) {
+    // policy <stepper.txt> o1 .. o10: the learned footstep correction for one observation
+    const StepPolicyNet net(argv[2]);
+    std::array<double, StepPolicyNet::kObs> obs{};
+    for (int i = 0; i < StepPolicyNet::kObs; ++i) obs[i] = std::atof(argv[3 + i]);
+    const auto out = net.forward(obs);
+    std::printf("[%.17g, %.17g]\n", out[0], out[1]);
+    return 0;
+  }
+  if (!std::strcmp(argv[1], "bench-policy") && argc >= 3) {
+    // bench-policy <stepper.txt> [n]: cost of one forward pass of the learned stepper
+    const StepPolicyNet net(argv[2]);
+    const int n = argc > 3 ? std::atoi(argv[3]) : 20000;
+    if (n <= 0) { std::fprintf(stderr, "bench-policy needs a positive count\n"); return 2; }
+    std::vector<double> us;
+    us.reserve(static_cast<std::size_t>(n));
+    std::array<double, StepPolicyNet::kObs> obs{0.01, -0.02, 0.3, -0.4, 0.2, -0.3, 0, 1, 0.25, -0.35};
+    double sink = 0;
+    for (int k = 0; k < n; ++k) {
+      obs[2] = 0.3 + 1e-6 * k;
+      const auto t0 = std::chrono::steady_clock::now();
+      const auto out = net.forward(obs);
+      us.push_back(std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t0).count());
+      sink += out[0];
+    }
+    std::sort(us.begin(), us.end());
+    std::printf("{\"mode\": \"%s\", \"forward_us_p50\": %.2f, \"forward_us_p99\": %.2f, \"checksum\": %.6f}\n",
+                net.mode().c_str(), us[us.size() / 2], us[std::min(us.size() - 1, us.size() * 99 / 100)], sink);
     return 0;
   }
   if (!std::strcmp(argv[1], "envelope")) {
