@@ -225,8 +225,8 @@ The shield bounds how far an attacker can move a footstep, not what that costs: 
 the attack shortens the step by far more than 10 cm, but not the side, where 10 cm is already enough to
 lose. Adversarial training fixes the side and diagonal but pays for it on clean inputs (rear limit 91 → 49,
 the familiar robustness-accuracy trade-off, which the shield does not undo: the shortened rear steps stay
-within its 10 cm). Together, hardened policy plus shield, they hold the analytic limits front, diagonal and
-side under attack, at the price of the clean rear limit. And the shield's guarantee assumes its own reference, the
+within its 10 cm). Together, hardened policy plus shield, they hold the analytic limits front and side under attack
+and come within 3 N·s on the diagonal (60 against 63), at the price of the clean rear limit. And the shield's guarantee assumes its own reference, the
 analytic step, is computed from an estimate the attacker cannot reach.
 
 ### Corrupting the estimate itself, and what bisection hides
@@ -260,9 +260,9 @@ from the front, yet bisection found a failure at 82, inside a gap between grid p
 proves a policy safe below a number; together they bracket it.
 
 `hole_scan` takes the brute-force route: every shove from 0.5 to 120 N·s in 0.5 N·s steps, in four
-directions, clean inputs. The analytic controller has no holes. The published stepper survives up to 92 N·s
+directions, clean inputs. The analytic controller has no holes. The published stepper survives up to 91 N·s
 from the rear but falls between 30.5 and 36, and from the front it falls between 76.5 and 79; the
-adversarially trained one has six holes; seed 1 of the published recipe has none. Across all twelve learned
+adversarially trained one has seven holes; seed 1 of the published recipe has none. Across all twelve learned
 policies here that actually step, eleven have holes, from single 0.5 N·s points to wide bands (seed 2:
 55–64.5 N·s from the front; the PPO-fine-tuned policy has thirteen). The two reward-only policies have none
 only because they never learned to step. A robot that survives a hard shove and falls to a moderate one is

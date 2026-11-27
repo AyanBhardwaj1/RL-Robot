@@ -81,7 +81,7 @@ and the browser lab at `/humanoid`):
     falls at 78 N·s from the front even with clean inputs (its bisected limit, 92, hides a hole), and at
     18 N·s if the estimator underestimates the fall by 10%, where the analytic controller holds 90; the
     shield restores 90. A brute-force scan (every 0.5 N·s) finds the holes: the published stepper survives
-    92 N·s from the rear but falls between 30.5 and 36, and 11 of the 12 learned policies that step have
+    91 N·s from the rear but falls between 30.5 and 36, and 11 of the 12 learned policies that step have
     such holes (only one seed is clean). Aiming DAgger data at the holes (`--focus-holes`) closed them all,
     and the re-run audit showed it reopened the 20 kg payload weakness. Targeting both (`--focus-mix`) gave
     no holes, no lost shifts and analytic-level robustness to a 10% estimate error, but a new gap at 30 kg.
