@@ -392,6 +392,11 @@ a unit-test suite.
   momentum, no swing-leg dynamics). It compares designs; it does not replace whole-body simulation.
   The biped compensates latency with a Smith predictor; the wheeled base acts on the raw delayed
   measurement, which is conservative for the wheels. Its tip-over threshold is a heuristic.
+- The humanoid learning results are small-budget, single-seed CPU runs (32,000 episodes of PPO; a few
+  thousand labelled states for imitation). "PPO did not learn to step" means with these settings and this
+  budget, not that it cannot. The imitation teacher is the analytic controller in the same simulator, so
+  the learned stepper can at best match it; on a robot the teacher would be teleoperation or a slower
+  optimisation-based controller, with their own errors.
 
 See `reports/Legged robot robustness platform.md` for the research behind these design choices
 (the notes it draws on are in `research_notes/`). `scripts/reproduce.sh` re-runs every committed
