@@ -58,5 +58,10 @@ for h in 8 16 32; do
 done
 python -m breakpoint humanoid-rl --mode imitate --episodes 150 --dagger 4 --adv-eps 0.02 --out runs/humanoid/extra/imitate_adv2
 python -m breakpoint humanoid-rl --mode scratch --iterations 250 --seed 5 --touchdown-cost 1.0 --out runs/humanoid/extra/scratch_dense
+# seed variation: the published imitation recipe on two more seeds, reward-only PPO on one more
+for s in 1 2; do
+  python -m breakpoint humanoid-rl --mode imitate --episodes 150 --dagger 4 --seed $s --out runs/humanoid/extra/imitate_s$s
+done
+python -m breakpoint humanoid-rl --mode scratch --iterations 250 --seed 6 --out runs/humanoid/extra/scratch_s6
 python scripts/export_policy.py runs/humanoid/rl/stepper.npz runs/humanoid/rl/stepper.txt
 python -m breakpoint fall-predict --out runs/humanoid/fall_predict.json
