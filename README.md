@@ -69,8 +69,8 @@ and the browser lab at `/humanoid`):
     matches the expert's envelope (92 / 62 / 44 N·s front / diagonal / side) and loses 4 of 750 shifts, not
     significant (p = 0.13). Cloning without DAgger stays at stepping in place for shoves from the front
     (25 N·s); PPO fine-tuning afterwards made it worse (front 92 → 70, 14 shifts lost, 4 saved).
-  - *Reward alone* (from scratch): 32,000 episodes of PPO did not learn to step (loses 69 shifts; 72 with a
-    dense touchdown reward added). Only 0.3–2.7% of reachable footsteps save the robot, too small a target
+  - *Reward alone* (from scratch): 32,000 episodes of PPO did not learn to step on two seeds (69 and 72 shifts
+    lost; 72 again with a dense touchdown reward). Only 0.3–2.7% of reachable footsteps save the robot, too small a target
     for exploration noise. An earlier run that seemed to learn had a bug an independent review found.
   - *Fragility and two fixes*: a 2 cm adversarial error in the network's inputs cuts the learned stepper to
     25 / 54 / 37 N·s. A Simplex-style runtime shield (fall back to the analytic step past 10 cm) keeps the

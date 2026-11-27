@@ -122,6 +122,7 @@ and its command in `scripts/reproduce.sh`):
 |---|---|---|---|---|---|
 | Stepping in place (start) | 25 | 36 | 37 | 25 | – |
 | PPO, reward only (32,000 episodes) | 25 | 40 | 37 | 25 | 0 / 69 |
+| PPO, reward only, second seed | 25 | 36 | 37 | 25 | 0 / 72 |
 | PPO, plus a dense touchdown reward | 25 | 36 | 37 | 25 | 0 / 72 |
 | Behaviour cloning only | 25 | 62 | 44 | 83 | 1 / 16 (p < 0.001) |
 | Behaviour cloning + DAgger (published) | 92 | 62 | 44 | 91 | 0 / 4 (p = 0.13) |
