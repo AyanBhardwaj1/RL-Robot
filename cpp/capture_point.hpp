@@ -34,6 +34,8 @@ struct Humanoid {
   double max_step = 0.55, max_lateral_step = 0.40, min_swing = 0.32;
   int max_steps = 3;
   double max_step_up = 0.18, ankle_torque = 150.0, swing_load_factor = 0.6;
+  // hip strategy (pendulum plus flywheel): off by default, as in humanoid.py
+  double hip_torque = 0.0, torso_inertia = 5.0, torso_max_angle = 0.4;
 };
 
 struct Conditions {
@@ -59,6 +61,7 @@ class CapturePointController {
       return;
     }
     const double m = r.mass_kg + c.payload_kg;
+    m_ = m;
     z_ = (r.mass_kg * r.com_height + c.payload_kg * c.payload_height) / m;
     w_ = std::sqrt(kG / z_);
     const double strength = std::max(c.actuator_strength, 0.05);
@@ -118,6 +121,11 @@ class CapturePointController {
       const double sr = std::clamp((-b + std::sqrt(std::max(b * b - 4 * a * cc, 0.0))) / (2 * a), 0.0, 1.0);
       p = q + d * sr;
     }
+    if (hip_on_ && t_ - hip_t0_ < 2 * hip_t1_) {
+      // bang-bang torso swing: the centroidal moment pivot moves by tau/(m g), forward then back
+      const double k = (t_ - hip_t0_ < hip_t1_ ? 1.0 : -1.0) * hip_amp_ * r_.hip_torque / (m_ * kG);
+      p = p + hip_dir_ * k;
+    }
     if (lat_) {
       const std::size_t j = tick_ % lat_;
       cop_sum_ = cop_sum_ * e_dt_ + p * (e_dt_ - 1.0) - cop_ring_[j] * (e_n_ * (e_dt_ - 1.0));
@@ -127,6 +135,18 @@ class CapturePointController {
     const bool inside = est.x >= lo.x - 1e-9 && est.x <= hi.x + 1e-9 && est.y >= lo.y - 1e-9 && est.y <= hi.y + 1e-9;
     if (!planned_ && !inside) {
       if (steps_ >= r_.max_steps) return finish(false, "needed more than max steps");
+      if (r_.hip_torque > 0 && !hip_decided_) {  // one torso swing per recovery, toward the capture point
+        hip_decided_ = true;
+        const Vec2 err = est - p;
+        const double n = err.norm();
+        if (n > 1e-12) {
+          hip_on_ = true;
+          hip_t0_ = t_;
+          hip_dir_ = err * (1.0 / n);
+          hip_amp_ = 1.0;
+          hip_t1_ = std::sqrt(r_.torso_max_angle * r_.torso_inertia / r_.hip_torque);
+        }
+      }
       Vec2 q = p;  // CoP during the coming swing
       if (dbl_) {
         const double side = est.y - stance_.y > 1e-9 ? 1.0 : est.y - stance_.y < -1e-9 ? -1.0 : 1.0;
@@ -180,7 +200,10 @@ class CapturePointController {
   Humanoid r_;
   Conditions c_;
   double z_ = 0, w_ = 1, swing_ = 0, slope_acc_ = 0, bias_x_ = 0, cop_reach_ = 0, t_ = 0, swing_until_ = -1;
-  double hx_ = 0, e_dt_ = 1, e_n_ = 1;
+  double hx_ = 0, e_dt_ = 1, e_n_ = 1, m_ = 1;
+  bool hip_decided_ = false, hip_on_ = false;
+  double hip_t0_ = 0, hip_amp_ = 0, hip_t1_ = 0;
+  Vec2 hip_dir_;
   Vec2 x_, v_, stance_, target_, pre_push_, swing_stance_, cop_sum_;
   bool dbl_ = true, planned_ = false, done_ = false;
   int steps_ = 0;

@@ -1,6 +1,6 @@
 // breakpoint_cp: command-line front end and real-time loop benchmark for capture_point.hpp.
 //
-//   breakpoint_cp recover <impulse> <direction_deg> [latency_s] [payload_kg] [friction]
+//   breakpoint_cp recover <impulse> <direction_deg> [latency_s] [payload_kg] [friction] [hip_torque]
 //   breakpoint_cp recover-wheeled <impulse> <direction_deg> [latency_s] [payload_kg] [friction] [wheeled|wheel-legged]
 //   breakpoint_cp envelope [latency_s]
 //   breakpoint_cp bench [seconds] [biped|wheeled|wheel-legged]   # 500 Hz loop: step cost and wake-up jitter
@@ -30,7 +30,9 @@ int main(int argc, char** argv) {
     return 2;
   }
   if (!std::strcmp(argv[1], "recover") && argc >= 4) {
-    const Result r = recover(std::atof(argv[2]), std::atof(argv[3]), Humanoid{}, cond_from(argc, argv, 4));
+    Humanoid h;
+    if (argc > 7) h.hip_torque = std::atof(argv[7]);  // optional: hip strategy torque (N·m)
+    const Result r = recover(std::atof(argv[2]), std::atof(argv[3]), h, cond_from(argc, argv, 4));
     std::printf("{\"recovered\": %s, \"steps\": %d, \"reason\": \"%s\", \"time_s\": %.3f}\n",
                 r.recovered ? "true" : "false", r.steps, r.reason.c_str(), r.time_s);
     return 0;

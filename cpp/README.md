@@ -7,6 +7,8 @@ bodies. It covers:
 - capture-point stepping for the biped, with ankle-torque, friction cone, swing-time, stance-leg,
   leg-reach and lateral-reach limits,
 - control latency, compensated by a Smith predictor,
+- the hip strategy (pendulum plus flywheel): an optional bang-bang torso swing that shifts the centroidal
+  moment pivot (`Humanoid::hip_torque`, off by default; `recover ... <hip_torque>` on the command line),
 - the wheeled base and the wheel-legged hybrid (`WheeledController`, `wheel_legged()`): the base drives
   under the capture point with bounded acceleration and speed, a reaction delay, a tip-over limit and a
   step-up height.

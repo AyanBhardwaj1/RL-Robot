@@ -82,3 +82,17 @@ def test_cpp_cli_rejects_bad_bench_and_body_arguments(binary):
         assert subprocess.run([str(binary), *args], capture_output=True, text=True, timeout=30, check=False).returncode == 2, args
     got = run(binary, "recover-wheeled", 0, 0, 0, 0, 0.0, "wheeled")  # zero friction: no division by zero
     assert got["recovered"] is True
+
+
+@pytest.mark.parametrize("imp,deg,lat,payload,mu", [
+    (47, -90, 0, 0, 0.8), (95, 180, 0, 0, 0.8), (60, 135, 0.05, 10, 0.8), (30, 0, 0, 0, 0.8), (70, 45, 0.1, 0, 0.5),
+])
+def test_cpp_hip_strategy_matches_python(binary, imp, deg, lat, payload, mu):
+    from dataclasses import replace
+
+    from breakpoint.humanoid import Humanoid
+
+    got = run(binary, "recover", imp, deg, lat, payload, mu, 120)
+    py = recover(imp, deg, replace(Humanoid(), hip_torque=120.0), Conditions(latency_s=lat, payload_kg=payload, friction=mu))
+    assert got["recovered"] == py.recovered and got["steps"] == py.steps
+    assert got["time_s"] == pytest.approx(py.time_s, abs=0.003)
