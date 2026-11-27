@@ -239,6 +239,9 @@ hand-written backprop, and that backprop is checked against finite differences i
 | `explain.py` | Evidence-based failure explanations, e.g. "Fell 0.7 s after a 12.0 N·s shove from the right: it tipped over with slippery ground (μ=0.20) and a 3.0 kg payload." Every clause is computed from the scenario and outcome. |
 | `gym_env.py` | Gymnasium adapter for external RL libraries. |
 | `humanoid.py` | Humanoid push recovery: linear inverted pendulum, capture-point stepping, wheeled-base model, job odds. Ported to `site/assets/humanoid.js` and `cpp/capture_point.hpp` with parity tests. |
+| `humanoid_rl.py` | Learned stepping: PPO (asymmetric actor-critic, adversarial curriculum), and the audit every learned stepper goes through: paired job odds, input attack, runtime shield, estimate errors, out-of-range sweep, hole scan. Shield and policy ported to `site/assets/policy.js` and `cpp/shield.hpp` / `cpp/policy.hpp`. |
+| `imitation.py` | Behaviour cloning + DAgger from the capture-point controller, with optional adversarial training and audit-driven (payload or hole-targeted) data. |
+| `fall_predict.py` | Learned fall predictor with a split-conformal alarm threshold; runs live in the lab. |
 | `fleet.py` | Fits a site's deployment profile from per-shift telemetry (JSON Lines) with robust quantiles, then re-runs humanoid odds. |
 | `design.py` | Design levers: re-runs every job on the same sampled shifts with one spec improved (swing time, reach, torque, latency, grip…) and reports shifts fixed vs broken with a sign test. |
 | `episodes.py` | Teleop demonstration filter: replays each recorded contact through the humanoid model at the latency measured at that moment and tags the episode clean, lag (a stall or a blind link), near-fall (25% harder would fall) or fall. |
