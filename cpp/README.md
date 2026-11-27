@@ -49,4 +49,6 @@ stress axis.
 allocation: a 10-64-64-2 network costs about 5 µs per forward pass at p50, a quarter of a percent of the
 2 ms control period, and matches Python to double precision (`tests/test_cpp.py`). It reads footstep
 policies (residual and from-scratch, including the imitation-trained one) and refuses a hip-strategy policy,
-which commands the torso rather than the footstep.
+which commands the torso rather than the footstep. `shield.hpp` wraps it in the runtime shield
+(fall back to the analytic step when the learned one lands more than 10 cm away, after reach limits):
+`breakpoint_cp shield runs/humanoid/rl/stepper.txt 0.1 o1 .. o10`, parity-tested with Python and the browser.

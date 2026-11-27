@@ -120,3 +120,26 @@ def test_cpp_learned_policy_matches_python(binary, tmp_path, mode):
         assert np.allclose(got, pol.deterministic()(obs), atol=1e-12)
     b = run(binary, "bench-policy", tmp_path / "p.txt", 500)
     assert b["mode"] == mode and b["forward_us_p99"] < 500
+
+
+def test_cpp_shield_matches_python(binary, tmp_path):
+    import importlib.util
+
+    import numpy as np
+
+    from breakpoint.humanoid_rl import StepPolicy, shielded
+
+    pol = StepPolicy(seed=2, hidden=16, mode="scratch")  # outputs near zero: a step close to the stance foot
+    pol.save(tmp_path / "p.npz")
+    spec = importlib.util.spec_from_file_location("export_policy", CPP.parent / "scripts" / "export_policy.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    mod.export(tmp_path / "p.npz", tmp_path / "p.txt")
+    seen = set()
+    for obs in np.random.default_rng(6).standard_normal((16, 10)) * 0.1:  # analytic steps of ~0-30 cm
+        log = []
+        want = shielded(pol.deterministic(), 0.1, log)(obs)
+        got = run(binary, "shield", tmp_path / "p.txt", 0.1, *obs.tolist())
+        assert np.allclose(got["correction"], want, atol=1e-12) and got["learned"] == log[0]
+        seen.add(log[0])
+    assert seen == {True, False}  # both branches exercised

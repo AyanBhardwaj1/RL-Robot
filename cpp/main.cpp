@@ -4,6 +4,7 @@
 //   breakpoint_cp recover-wheeled <impulse> <direction_deg> [latency_s] [payload_kg] [friction] [wheeled|wheel-legged]
 //   breakpoint_cp policy <stepper.txt> o1 .. o10         # learned footstep correction for one observation
 //   breakpoint_cp bench-policy <stepper.txt> [n]         # cost of one forward pass of the learned stepper
+//   breakpoint_cp shield <stepper.txt> <tol> o1 .. o10    # the same correction behind the runtime shield
 //   breakpoint_cp envelope [latency_s]
 //   breakpoint_cp bench [seconds] [biped|wheeled|wheel-legged]   # 500 Hz loop: step cost and wake-up jitter
 #include <chrono>
@@ -16,6 +17,7 @@
 
 #include "capture_point.hpp"
 #include "policy.hpp"
+#include "shield.hpp"
 
 using namespace breakpoint;
 
@@ -60,6 +62,16 @@ int main(int argc, char** argv) {
     for (int i = 0; i < StepPolicyNet::kObs; ++i) obs[i] = std::atof(argv[3 + i]);
     const auto out = net.forward(obs);
     std::printf("[%.17g, %.17g]\n", out[0], out[1]);
+    return 0;
+  }
+  if (!std::strcmp(argv[1], "shield") && argc >= 14) {
+    // shield <stepper.txt> <tol> o1 .. o10: the learned correction, or zero if the shield takes over
+    const StepPolicyNet net(argv[2]);
+    std::array<double, StepPolicyNet::kObs> obs{};
+    for (int i = 0; i < StepPolicyNet::kObs; ++i) obs[i] = std::atof(argv[4 + i]);
+    const ShieldedStep s = shielded_forward(net, obs, std::atof(argv[3]));
+    std::printf("{\"correction\": [%.17g, %.17g], \"learned\": %s}\n", s.correction[0], s.correction[1],
+                s.learned ? "true" : "false");
     return 0;
   }
   if (!std::strcmp(argv[1], "bench-policy") && argc >= 3) {
