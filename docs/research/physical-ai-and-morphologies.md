@@ -273,6 +273,20 @@ Aiming 20% of each DAgger round at the published policy's holes (`--focus 0.2 --
 first fall with clean inputs is 94 / 66 / 46 N·s, the same as the analytic controller, and it loses 1 job
 shift of 750. It also brought back the payload weakness the published seed did not have (88 of the expert's
 122 N·s from the front at 20 kg, against 121). One more trade, found because the whole audit ran again.
+
+Aiming at both weak spots at once (`--focus 0.3 --focus-mix`: half the aimed shoves at the holes, half at
+15–30 kg loads) gives the best all-round stepper of the session, still not a clean one:
+
+| | Published | Holes targeted | Holes and loads targeted |
+|---|---|---|---|
+| Holes (0.5 N·s scan, 4 directions) | 2 | 0 | 0 |
+| Jobs: saved / lost of 750 | 0 / 4 | 0 / 1 | 0 / 0 |
+| First fall, 10% estimate underestimate, front | 18 | 26 | 90 |
+| Front with 20 / 30 / 40 kg (expert 122 / 136 / 148) | 121 / 136 / 146 | 88 / 131 / 122 | 119 / 69 / 83 |
+
+It has no holes, loses no shift, and is as robust as the analytic controller to a 10% estimate error, but
+it falls short at 30 kg, a load its targeted data covered. The lab keeps the published policy; this one is
+the next candidate, with its 30 kg weakness as the thing to fix. Each row is a single run.
 **Under estimate errors the learned stepper is the fragile one**: a 10% underestimate or 2 cm of noise takes
 its first fall from 78 to around 20 N·s, while the analytic controller barely moves. **Here the shield
 helps**: falling back to the analytic step restores most of the 10% case (90 / 58 / 38) and some of the
