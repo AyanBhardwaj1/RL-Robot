@@ -129,7 +129,11 @@ ICML 2024, arXiv:2402.02868](https://arxiv.org/abs/2402.02868)). The lab therefo
 |---|---|---|
 | 8 (178) | 40 / 90 | 1 / 4 |
 | 16 (482) | 92 / 91 | 0 / 5 |
+| 32 (1,474) | 92 / 92 | 0 / 2 |
 | 64 (4,994, published) | 92 / 92 | 0 / 2 |
+
+A 32-unit network, a third the size, is indistinguishable from the published one on every measure here;
+at 8 units the front limit is lost. (Each row: behaviour cloning + 4 DAgger rounds, seed 0.)
 
 ### A learned stepper is fragile, and a shield fixes it
 

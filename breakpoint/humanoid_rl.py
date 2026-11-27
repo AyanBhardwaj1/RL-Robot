@@ -422,23 +422,28 @@ def save_eval(ev: dict, history: list, path: str | Path, episodes_per_iteration:
 ATTACKABLE = slice(0, 6)  # CoM position, velocity and the estimated capture point; not counters or the analytic step
 
 
+def fgsm_observation(policy: StepPolicy, obs: np.ndarray, eps: float, h: float = 1e-4) -> np.ndarray:
+    """The observation, perturbed within ±eps on the attackable inputs, that most shortens the policy's step."""
+    step_dir = obs[8:10] / (np.linalg.norm(obs[8:10]) + 1e-9)  # the analytic step direction
+
+    def along(o: np.ndarray) -> float:  # how far the final step reaches along that direction
+        return float((o[8:10] + policy.residual(policy.mean(o), o)) @ step_dir)
+
+    grad = np.zeros_like(obs)
+    for i in range(ATTACKABLE.start, ATTACKABLE.stop):
+        e = np.zeros_like(obs)
+        e[i] = h
+        grad[i] = (along(obs + e) - along(obs - e)) / (2 * h)
+    attacked = obs.copy()
+    attacked[ATTACKABLE] -= eps * np.sign(grad[ATTACKABLE])  # shorten the step
+    return attacked
+
+
 def adversarial_stepper(policy: StepPolicy, eps: float, h: float = 1e-4):
     """The learned stepper, but fed observations perturbed (within ±eps) to shrink its step."""
 
     def stepper(obs: np.ndarray) -> np.ndarray:
-        step_dir = obs[8:10] / (np.linalg.norm(obs[8:10]) + 1e-9)  # the analytic step direction
-
-        def along(o: np.ndarray) -> float:  # how far the final step reaches along that direction
-            return float((o[8:10] + policy.residual(policy.mean(o), o)) @ step_dir)
-
-        grad = np.zeros_like(obs)
-        for i in range(ATTACKABLE.start, ATTACKABLE.stop):
-            e = np.zeros_like(obs)
-            e[i] = h
-            grad[i] = (along(obs + e) - along(obs - e)) / (2 * h)
-        attacked = obs.copy()
-        attacked[ATTACKABLE] -= eps * np.sign(grad[ATTACKABLE])  # shorten the step
-        return policy.residual(policy.mean(attacked), obs)
+        return policy.residual(policy.mean(fgsm_observation(policy, obs, eps, h)), obs)
 
     return stepper
 

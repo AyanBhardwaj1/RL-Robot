@@ -30,3 +30,17 @@ def test_fit_lowers_the_error():
     pol = StepPolicy(seed=0, mode="scratch")
     before = np.mean((pol.actor(pol.obs_norm(np.array([pol.features(x) for x in xs]))) - ys) ** 2)
     assert fit(pol, xs, ys, epochs=50) < before
+
+
+def test_adversarial_copies_stay_within_budget_and_only_touch_attackable_inputs():
+    from breakpoint.humanoid_rl import ATTACKABLE, StepPolicy
+    from breakpoint.imitation import perturbed
+
+    xs, _ = collect(None, _shoves(np.random.default_rng(3), 6, Humanoid()), Humanoid())
+    out = perturbed(StepPolicy(seed=0, mode="scratch"), xs, 0.02, np.random.default_rng(0))
+    assert out.shape == (2 * len(xs), xs.shape[1])
+    d = out - np.concatenate([xs, xs])
+    assert np.all(np.abs(d) <= 0.02 + 1e-12)
+    mask = np.ones(xs.shape[1], bool)
+    mask[ATTACKABLE] = False
+    assert np.all(d[:, mask] == 0)

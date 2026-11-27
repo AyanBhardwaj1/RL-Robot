@@ -12,6 +12,12 @@ Here the analytic capture-point controller is the expert:
   the expert would have done there, and retrains on everything. Here relabelling is free: every observation
   already carries the analytic footstep for the state the policy is in.
 
+* **Adversarial training** (optional, ``adv_eps``; Madry et al., ICLR 2018). A cloned stepper can be knocked
+  over by a 2 cm observation error chosen to shorten its step. With ``adv_eps`` set, every DAgger round also
+  adds the states the policy reached with their attackable inputs perturbed (a fast-gradient-sign attack on
+  the current policy, plus random sign noise), still labelled with the expert's step from the true state, so
+  the policy learns to step correctly from inputs it cannot fully trust.
+
 The result is audited exactly like the RL policies: envelopes and paired job odds against the expert.
 """
 
@@ -20,7 +26,7 @@ from __future__ import annotations
 import numpy as np
 
 from .humanoid import DIRECTIONS, JOBS, Conditions, Humanoid, breaking_point, recover
-from .humanoid_rl import MAX_STEP_ABS, StepPolicy
+from .humanoid_rl import ATTACKABLE, MAX_STEP_ABS, StepPolicy, fgsm_observation
 from .nn import Adam
 
 
@@ -67,8 +73,16 @@ def fit(policy: StepPolicy, xs: np.ndarray, ys: np.ndarray, epochs: int = 200, l
     return float(np.mean((policy.actor(xn) - ys) ** 2))
 
 
+def perturbed(policy: StepPolicy, xs: np.ndarray, eps: float, rng: np.random.Generator) -> np.ndarray:
+    """Copies of the states with attackable inputs moved by ±eps: one adversarial (FGSM on the policy), one random."""
+    adv = np.array([fgsm_observation(policy, x, eps) for x in xs])
+    rnd = xs.copy()
+    rnd[:, ATTACKABLE] += eps * rng.choice([-1.0, 1.0], size=rnd[:, ATTACKABLE].shape)
+    return np.concatenate([adv, rnd])
+
+
 def train(episodes: int = 600, dagger_rounds: int = 3, seed: int = 0, robot: Humanoid = Humanoid(), log=print,
-          hidden: int = 64) -> tuple:
+          hidden: int = 64, adv_eps: float = 0.0) -> tuple:
     rng = np.random.default_rng(seed)
     policy = StepPolicy(seed=seed, hidden=hidden, mode="scratch")
     xs, ys = collect(None, _shoves(rng, episodes, robot), robot)
@@ -77,6 +91,8 @@ def train(episodes: int = 600, dagger_rounds: int = 3, seed: int = 0, robot: Hum
     for r in range(1, dagger_rounds + 1):
         nx, ny = collect(policy, _shoves(rng, episodes // 2, robot), robot)  # the policy acts; the expert labels
         xs, ys = np.concatenate([xs, nx]), np.concatenate([ys, ny])
+        if adv_eps > 0:  # the same states seen through an attacker's or a bad sensor's eyes, same expert labels
+            xs, ys = np.concatenate([xs, perturbed(policy, nx, adv_eps, rng)]), np.concatenate([ys, ny, ny])
         policy = StepPolicy(seed=seed + r, hidden=hidden, mode="scratch")  # refit from scratch on the aggregated data
         history.append({"round": r, "samples": len(xs), "mse": fit(policy, xs, ys, seed=seed + r)})
         log(f"  DAgger round {r}: {len(nx)} new states visited by the policy, {len(xs)} total, mse {history[-1]['mse']:.4f}")

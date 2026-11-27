@@ -161,3 +161,26 @@ def test_js_hip_strategy_matches_python():
         assert got["time_s"] == pytest.approx(py.time_s, abs=0.003)
     assert run_js('H.breakingPoint({kind: "biped", hip_torque: 120}, -90, {}, 200, 10)') == pytest.approx(
         breaking_point(-90.0, hip, iters=10), abs=0.05)
+
+
+def test_js_attack_and_shield_match_python():
+    import numpy as np
+
+    from breakpoint.humanoid_rl import StepPolicy, adversarial_stepper, shielded
+
+    pol = StepPolicy(seed=3, hidden=16, mode="scratch")
+    pol.actor.W[-1] *= 30
+    rng = np.random.default_rng(4)
+    obs = (rng.standard_normal((6, 10)) * 0.3).tolist()
+    pjs = Path(__file__).resolve().parent.parent / "site" / "assets" / "policy.js"
+    script = (f"const P = require({json.dumps(str(pjs))}); const s = P.makeStepper({json.dumps(pol.to_json())});"
+              " const R = {max_step: 0.55, max_lateral_step: 0.40};"
+              f" const O = {json.dumps(obs)};"
+              " console.log(JSON.stringify([O.map(P.adversarialStepper(s, 0.02)), O.map(P.shielded(s, R, 0.1)),"
+              " O.map(P.shielded(P.adversarialStepper(s, 0.05), R, 0.1))]));")
+    adv_js, sh_js, both_js = json.loads(subprocess.run([shutil.which("node"), "-e", script], capture_output=True, text=True,
+                                                       timeout=30, check=True).stdout)
+    o = [np.array(x) for x in obs]
+    assert np.allclose(adv_js, [adversarial_stepper(pol, 0.02)(x) for x in o], atol=1e-9)
+    assert np.allclose(sh_js, [shielded(pol.deterministic(), 0.1)(x) for x in o], atol=1e-12)
+    assert np.allclose(both_js, [shielded(adversarial_stepper(pol, 0.05), 0.1)(x) for x in o], atol=1e-9)

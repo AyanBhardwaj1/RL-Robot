@@ -33,7 +33,13 @@
   function biped() {
     const on = [...document.querySelectorAll('input[name="lever"]:checked')].map((i) => i.value);
     const r = on.reduce((acc, k) => Object.assign(acc, LEVERS[k](acc)), Object.assign({}, H.BIPED, { kind: "biped" }));
-    if (useLearned()) r.stepper = learned;
+    if (useLearned()) {
+      const t = new Set([...document.querySelectorAll('input[name="ltest"]:checked')].map((i) => i.value));
+      const P = window.BreakpointPolicy;
+      let s = t.has("attack") ? P.adversarialStepper(learned, 0.02) : learned; // humanoid_rl.adversarial_stepper
+      if (t.has("shield")) s = P.shielded(s, r, 0.10); // humanoid_rl.shielded: Simplex-style runtime assurance
+      r.stepper = s;
+    }
     return r;
   }
   function bodyKind() { return document.querySelector('input[name="body"]:checked').value; }
@@ -366,7 +372,7 @@
     if (sh) { // Simplex-style runtime assurance (humanoid_rl.shield_report)
       const a = sh.attack.adversarial, e = sh.envelope;
       $("#rl-shield").textContent = `A monitor compares each learned footstep with the analytic capture-point step the robot computes anyway, and hands control to the analytic step when they differ by more than ${Math.round(sh.tolerance_m * 100)} cm (the Simplex architecture). Behind it the learned policy chooses ${pct.format(sh.authority)} of footsteps on job shifts; the envelope is ${n0.format(e.front)} N·s front and ${n0.format(e.left)} N·s side; on jobs it saves ${shifts(sh.jobs.fixed)} and loses ${shifts(sh.jobs.broken)} against the analytic controller; and a ±${Math.round(sh.attack.eps * 100)} cm adversarial error leaves ${n0.format(a.front)} / ${n0.format(a.left)} N·s.`;
-      $("#rl-shield").hidden = $("#rl-shield-title").hidden = false;
+      $("#rl-shield").hidden = $("#rl-shield-title").hidden = $("#rl-try").hidden = false;
     }
     if (ev.ood) { // the same controllers as one condition leaves the domain-randomisation range
       const to = $("#rl-ood tbody"), AX = { payload_kg: (v) => `Payload ${n0.format(v)} kg`, friction: (v) => `Friction ${v}` };
@@ -481,8 +487,10 @@
   const syncLevers = () => {
     document.querySelectorAll('input[name="lever"]').forEach((c) => { c.disabled = onWheels(); });
     document.querySelectorAll('input[name="ctrl"]').forEach((c) => { c.disabled = onWheels() || (c.value === "learned" && !learned); });
+    document.querySelectorAll('input[name="ltest"]').forEach((c) => { c.disabled = onWheels() || !useLearned(); });
   };
-  document.querySelectorAll('input[name="ctrl"]').forEach((c) => c.addEventListener("change", () => { refreshEnvelope(); shove(last.dir); }));
+  document.querySelectorAll('input[name="ctrl"]').forEach((c) => c.addEventListener("change", () => { syncLevers(); refreshEnvelope(); shove(last.dir); }));
+  document.querySelectorAll('input[name="ltest"]').forEach((c) => c.addEventListener("change", () => { refreshEnvelope(); shove(last.dir); }));
   if (window.BreakpointPolicy) {
     fetch("/assets/data/stepper.json").then((r) => (r.ok ? r.json() : null)).then((w) => {
       if (!w || w.mode === "hip") return; // a hip policy commands the torso, not the footstep
@@ -490,6 +498,9 @@
       syncLevers();
       if (new URLSearchParams(location.search).get("ctrl") === "learned") {
         document.querySelector('input[name="ctrl"][value="learned"]').checked = true;
+        const lt = (new URLSearchParams(location.search).get("ltest") || "").split(",");
+        document.querySelectorAll('input[name="ltest"]').forEach((c) => { c.checked = lt.includes(c.value); });
+        syncLevers();
         refreshEnvelope(); shove(last.dir);
       }
     }).catch(() => {});
@@ -556,7 +567,11 @@
     const q = new URLSearchParams();
     SLIDERS.forEach((id) => { const el = $("#" + id); if (el.value !== el.defaultValue) q.set(id, el.value); });
     if (onWheels()) q.set("body", bodyKind());
-    if (useLearned()) q.set("ctrl", "learned");
+    if (useLearned()) {
+      q.set("ctrl", "learned");
+      const lt = [...document.querySelectorAll('input[name="ltest"]:checked')].map((i) => i.value);
+      if (lt.length) q.set("ltest", lt.join(","));
+    }
     const on = [...document.querySelectorAll('input[name="lever"]:checked')].map((i) => i.value);
     if (on.length) q.set("levers", on.join(","));
     if (last.dir !== -90) q.set("dir", String(last.dir));

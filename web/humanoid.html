@@ -46,7 +46,12 @@
       <fieldset class="seg ctrl-pick">
         <legend class="block-title">Biped controller</legend>
         <label><input type="radio" name="ctrl" value="analytic" checked> Capture point</label>
-        <label><input type="radio" name="ctrl" value="learned" disabled> Learned (RL)</label>
+        <label><input type="radio" name="ctrl" value="learned" disabled> Learned</label>
+      </fieldset>
+      <fieldset class="levers learned-tests">
+        <legend class="block-title">Stress the learned stepper</legend>
+        <label><input type="checkbox" name="ltest" value="attack" disabled> 2 cm adversarial sensor error</label>
+        <label><input type="checkbox" name="ltest" value="shield" disabled> Runtime shield (analytic fallback past 10 cm)</label>
       </fieldset>
       <div class="slider"><label for="imp">Shove <output id="imp-out">40 N·s</output></label>
         <input id="imp" name="imp" type="range" min="0" max="200" step="1" value="40" autocomplete="off"></div>
@@ -141,6 +146,7 @@
     <p class="lever-note" id="rl-attack-note"></p>
     <h3 id="rl-shield-title" hidden>Runtime assurance: a shield around the learned policy</h3>
     <p class="lever-note" id="rl-shield" hidden></p>
+    <p class="lever-note" id="rl-try" hidden>Try it in the lab: an 80 N·s shove from the front, <a href="?ctrl=learned&amp;imp=80&amp;dir=180#lab">learned stepper</a>, <a href="?ctrl=learned&amp;imp=80&amp;dir=180&amp;ltest=attack#lab">under a 2 cm attack</a>, <a href="?ctrl=learned&amp;imp=80&amp;dir=180&amp;ltest=attack,shield#lab">attacked but shielded</a>.</p>
     <h3 id="rl-ood-title" hidden>Past the training range</h3>
     <div class="tablewrap"><table id="rl-ood" hidden><thead><tr><th scope="col">Condition</th><th scope="col">Analytic: front / side</th><th scope="col">Learned</th><th scope="col">Learned, shielded</th></tr></thead><tbody></tbody></table></div>
     <p class="lever-note" id="rl-ood-note" hidden>Domain randomisation covered payloads of 0–25 kg and friction 0.3–0.9 (the job profiles); rows marked “outside” were never seen in training. Breaking points in N·s.</p>

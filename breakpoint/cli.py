@@ -453,7 +453,7 @@ def cmd_humanoid_rl(a: argparse.Namespace) -> int:
         from .imitation import train as imitate
 
         print(f"Behaviour cloning from the capture-point controller, then {a.dagger} DAgger rounds")
-        policy, history = imitate(episodes=a.episodes * 8, dagger_rounds=a.dagger, seed=a.seed)
+        policy, history = imitate(episodes=a.episodes * 8, dagger_rounds=a.dagger, seed=a.seed, adv_eps=a.adv_eps)
         if a.finetune:  # then PPO on reward, from the cloned policy, with little exploration noise
             print(f"PPO fine-tuning for {a.finetune} iterations")
             policy.log_std[:] = -1.6
@@ -656,6 +656,8 @@ def main(argv: list[str] | None = None) -> int:
                          "imitate: behaviour cloning + DAgger from the analytic controller (a scratch-mode policy)")
     hr.add_argument("--dagger", type=int, default=4, help="DAgger rounds for --mode imitate")
     hr.add_argument("--finetune", type=int, default=0, help="PPO iterations after imitation (--mode imitate)")
+    hr.add_argument("--adv-eps", type=float, default=0.0,
+                    help="--mode imitate: adversarial training, adding states perturbed by up to this many m or m/s")
     hr.add_argument("--history", help="with --policy: the training history JSON to publish alongside the audit")
     hr.add_argument("--iterations", type=int, default=100)
     hr.add_argument("--episodes", type=int, default=128, help="episodes per PPO iteration")
