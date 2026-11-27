@@ -48,6 +48,7 @@
         <label><input type="radio" name="ctrl" value="analytic" checked> Capture point</label>
         <label><input type="radio" name="ctrl" value="learned" disabled> Learned</label>
         <label><input type="radio" name="ctrl" value="hardened" disabled> Learned, hardened</label>
+        <label><input type="radio" name="ctrl" value="audited" disabled> Learned, audit-trained</label>
       </fieldset>
       <fieldset class="levers learned-tests">
         <legend class="block-title">Stress the learned stepper</legend>
@@ -144,7 +145,7 @@
     <div class="tablewrap"><table id="rl-table"><thead><tr><th scope="col">Push envelope (N·s)</th><th scope="col">Front</th><th scope="col">Front-left</th><th scope="col">Left</th><th scope="col">Rear</th></tr></thead><tbody></tbody></table></div>
     <p class="lever-note" id="rl-note"></p>
     <p class="lever-note" id="rl-holes" hidden></p>
-    <p class="lever-note" id="rl-holes-try" hidden>See one: a shove from behind, <a href="?ctrl=learned&amp;imp=33&amp;dir=0#lab">33 N·s, the learned stepper falls</a>; <a href="?ctrl=learned&amp;imp=60&amp;dir=0#lab">60 N·s, it is saved</a>.</p>
+    <p class="lever-note" id="rl-holes-try" hidden>See one: a shove from behind, <a href="?ctrl=learned&amp;imp=33&amp;dir=0#lab">33 N·s, the learned stepper falls</a>; <a href="?ctrl=learned&amp;imp=60&amp;dir=0#lab">60 N·s, it is saved</a>; <a href="?ctrl=audited&amp;imp=33&amp;dir=0#lab">33 N·s with the audit-trained stepper</a>, trained on four rounds of audit-driven data aimed at every hole found so far, which has none.</p>
     <div class="tablewrap"><table id="rl-attack"><thead><tr><th scope="col">Error in each network input</th><th scope="col">Random noise: front / diagonal / side</th><th scope="col">Adversarial: front / diagonal / side</th></tr></thead><tbody></tbody></table></div>
     <p class="lever-note" id="rl-attack-note"></p>
     <h3 id="rl-shield-title" hidden>Runtime assurance: a shield around the learned policy</h3>

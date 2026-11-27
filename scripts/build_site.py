@@ -128,10 +128,11 @@ def main(out: Path | None = None, replays: bool = True) -> int:
         from breakpoint.humanoid_rl import StepPolicy
 
         (data / "stepper.json").write_text(json.dumps(StepPolicy.load(stepper).to_json(), separators=(",", ":")))
-        hardened = ROOT / "runs" / "humanoid" / "extra" / "imitate_adv2" / "stepper.npz"
-        if hardened.is_file():  # the adversarially trained stepper, the lab's third controller
-            (data / "stepper_hardened.json").write_text(json.dumps(StepPolicy.load(hardened).to_json(),
-                                                                   separators=(",", ":")))
+        for name, folder in (("hardened", "imitate_adv2"), ("audited", "imitate_s2_accumulated_r4")):
+            src = ROOT / "runs" / "humanoid" / "extra" / folder / "stepper.npz"
+            if src.is_file():  # the adversarially trained and the audit-trained steppers, extra lab controllers
+                (data / f"stepper_{name}.json").write_text(json.dumps(StepPolicy.load(src).to_json(),
+                                                                      separators=(",", ":")))
     fall = ROOT / "runs" / "humanoid" / "fall_predict.json"
     if fall.is_file():
         shutil.copy2(fall, data / "fall_predict.json")

@@ -28,19 +28,20 @@
     hip: () => ({ hip_torque: 120 }), // pendulum plus flywheel: a torso swing shifts the centroidal moment pivot
   };
   // the learned residual stepping policy (python -m breakpoint humanoid-rl), loaded from stepper.json
-  let learned = null, hardened = null; // published imitation stepper; the adversarially trained one
+  let learned = null, hardened = null, audited = null; // published; adversarially trained; audit-trained (4 rounds)
   // read once at start-up: the URL is rewritten as soon as anything moves, before the policies have loaded
   const START_Q = new URLSearchParams(location.search);
   const START_CTRL = START_Q.get("ctrl"), START_LTEST = (START_Q.get("ltest") || "").split(",");
   const ctrlValue = () => (document.querySelector('input[name="ctrl"]:checked') || {}).value;
-  const useLearned = () => (ctrlValue() === "learned" && !!learned) || (ctrlValue() === "hardened" && !!hardened);
+  const NETS = () => ({ learned, hardened, audited });
+  const useLearned = () => !!NETS()[ctrlValue()];
   function biped() {
     const on = [...document.querySelectorAll('input[name="lever"]:checked')].map((i) => i.value);
     const r = on.reduce((acc, k) => Object.assign(acc, LEVERS[k](acc)), Object.assign({}, H.BIPED, { kind: "biped" }));
     if (useLearned()) {
       const t = new Set([...document.querySelectorAll('input[name="ltest"]:checked')].map((i) => i.value));
       const P = window.BreakpointPolicy;
-      const net = ctrlValue() === "hardened" ? hardened : learned;
+      const net = NETS()[ctrlValue()];
       let s = t.has("attack") ? P.adversarialStepper(net, 0.02) : net; // humanoid_rl.adversarial_stepper
       if (t.has("shield")) s = P.shielded(s, r, 0.10); // humanoid_rl.shielded: Simplex-style runtime assurance
       r.stepper = s;
@@ -514,13 +515,23 @@
   const syncLevers = () => {
     document.querySelectorAll('input[name="lever"]').forEach((c) => { c.disabled = onWheels(); });
     document.querySelectorAll('input[name="ctrl"]').forEach((c) => {
-      c.disabled = onWheels() || (c.value === "learned" && !learned) || (c.value === "hardened" && !hardened);
+      c.disabled = onWheels() || (c.value !== "analytic" && !NETS()[c.value]);
     });
     document.querySelectorAll('input[name="ltest"]').forEach((c) => { c.disabled = onWheels() || !useLearned(); });
   };
   document.querySelectorAll('input[name="ctrl"]').forEach((c) => c.addEventListener("change", () => { syncLevers(); refreshEnvelope(); shove(last.dir); }));
   document.querySelectorAll('input[name="ltest"]').forEach((c) => c.addEventListener("change", () => { refreshEnvelope(); shove(last.dir); }));
   if (window.BreakpointPolicy) {
+    fetch("/assets/data/stepper_audited.json").then((r) => (r.ok ? r.json() : null)).then((w) => {
+      if (!w || w.mode === "hip") return;
+      audited = window.BreakpointPolicy.makeStepper(w);
+      syncLevers();
+      if (START_CTRL === "audited") {
+        document.querySelector('input[name="ctrl"][value="audited"]').checked = true;
+        document.querySelectorAll('input[name="ltest"]').forEach((c) => { c.checked = START_LTEST.includes(c.value); });
+        syncLevers(); refreshEnvelope(); shove(last.dir);
+      }
+    }).catch(() => {});
     fetch("/assets/data/stepper_hardened.json").then((r) => (r.ok ? r.json() : null)).then((w) => {
       if (!w || w.mode === "hip") return;
       hardened = window.BreakpointPolicy.makeStepper(w);
