@@ -131,7 +131,10 @@
 
   <section class="hum-jobs hum-rl" aria-labelledby="rl-title">
     <h2 id="rl-title">A learned stepping policy, audited</h2>
-    <p>A small network learns a correction to the capture-point footstep by reinforcement learning (PPO in numpy). The actor sees only what a robot can measure; the critic also sees the payload, friction, lag and the shove (an asymmetric actor-critic). Conditions come from the job profiles, and shoves follow an adaptive, adversarial curriculum that keeps them at the edge of what the policy can survive. Then Breakpoint audits it like any other controller: same sampled shifts as the analytic controller, paired. Switch “Biped controller” to Learned above to try it. (<code>python -m breakpoint humanoid-rl</code>)</p>
+    <p>A small network learns where to step by reinforcement learning (PPO in numpy). The actor sees only what a robot can measure; the critic also sees the payload, friction, lag and the shove (an asymmetric actor-critic). Conditions come from the job profiles, and shoves follow an adaptive, adversarial curriculum that keeps them at the edge of what the policy can survive. Then Breakpoint audits it like any other controller: same sampled shifts as the analytic controller, paired. Switch “Biped controller” to Learned above to try it. (<code>python -m breakpoint humanoid-rl</code>)</p>
+    <p class="lever-note" id="rl-mode"></p>
+    <figure class="rl-curve"><svg id="rl-curve" viewBox="0 0 640 200" role="img" aria-label="Learning curve: average shove size the policy handles, relative to the analytic controller, over training"></svg>
+      <figcaption id="rl-curve-cap"></figcaption></figure>
     <div class="tablewrap"><table id="rl-table"><thead><tr><th scope="col">Push envelope (N·s)</th><th scope="col">Front</th><th scope="col">Front-left</th><th scope="col">Left</th><th scope="col">Rear</th></tr></thead><tbody></tbody></table></div>
     <p class="lever-note" id="rl-note"></p>
     <div class="tablewrap"><table id="rl-attack"><thead><tr><th scope="col">Observation error per input</th><th scope="col">Random noise: front / side</th><th scope="col">Adversarial: front / side</th></tr></thead><tbody></tbody></table></div>

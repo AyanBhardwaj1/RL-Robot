@@ -35,7 +35,7 @@ from pathlib import Path
 import numpy as np
 
 from .design import sign_test_p
-from .humanoid import DIRECTIONS, JOBS, Conditions, Humanoid, _bisect, breaking_point, job_rng, recover
+from .humanoid import DIRECTIONS, JOBS, Conditions, Humanoid, _bisect, breaking_point, job_rng, recover, zero_step_limit
 from .nn import MLP, Adam, RunningNorm, clip_grads
 
 OBS_DIM = 10  # CoM rel. stance (2), CoM velocity (2), est. capture point rel. stance (2), steps, double support, analytic step (2)
@@ -156,8 +156,12 @@ class Curriculum:
     most often.
     """
 
-    def __init__(self, envelope: dict[str, float], rng: np.random.Generator, start: float = 1.0, floor: float = 0.7):
+    def __init__(self, envelope: dict[str, float], rng: np.random.Generator, start: float = 1.0, floor: float = 0.7,
+                 ankle_only: dict[str, float] | None = None):
         self.env = envelope
+        # A shove the ankles absorb needs no step, so it produces no stepping decision and nothing to learn
+        # from: never draw one below the ankle-only limit (or a starved direction stops learning entirely).
+        self.ankle_only = ankle_only
         self.rng = rng
         self.scales = np.full(DIR_BINS, start)
         self.floor = floor
@@ -175,7 +179,10 @@ class Curriculum:
         b = int(self.rng.choice(DIR_BINS, p=w))
         deg = -180.0 + (b + self.rng.random()) * 360.0 / DIR_BINS
         ref = _envelope_at(self.env, deg)
-        return float(ref * self.scales[b] * self.rng.uniform(0.75, 1.1)), deg
+        imp = ref * self.scales[b] * self.rng.uniform(0.75, 1.1)
+        if self.ankle_only:
+            imp = max(imp, 1.05 * _envelope_at(self.ankle_only, deg))
+        return float(imp), deg
 
     def update(self, deg: float, success: bool) -> None:
         b = int(((deg + 180.0) % 360.0) // (360.0 / DIR_BINS))
@@ -265,7 +272,8 @@ def train(cfg: RLConfig = RLConfig(), robot: Humanoid = Humanoid(), log=print, p
         policy.log_std[:] = cfg.init_log_std
     ref = controller(policy, None, robot, cfg.hip_torque)[0]  # shoves scale to the analytic controller on this body
     env = {k: breaking_point(DIRECTIONS[k], ref, iters=9) for k in DIRECTIONS}
-    cur = Curriculum(env, rng, start=cfg.start_scale, floor=cfg.min_scale)
+    ankle = {k: zero_step_limit(DIRECTIONS[k], ref) for k in DIRECTIONS}
+    cur = Curriculum(env, rng, start=cfg.start_scale, floor=cfg.min_scale, ankle_only=ankle)
     params = [*policy.actor.params(), *policy.critic.params()]
     opt = Adam(params, lr=cfg.lr)
     opt_std = Adam([policy.log_std], lr=cfg.lr)
@@ -345,6 +353,8 @@ def evaluate(policy: StepPolicy, trials: int = 150, robot: Humanoid = Humanoid()
            "jobs": paired_job_odds(f, trials=trials, robot=rob, slot=slot)}
     if policy.mode == "hip":
         out["envelope"]["no_hip"] = {k: breaking_point(d, robot) for k, d in DIRECTIONS.items()}
+    if policy.mode == "scratch":  # where learning started: a policy that only steps in place
+        out["envelope"]["in_place"] = envelope_with(lambda obs: -obs[8:10], robot)
     elif attack:
         out["attack"] = observation_attack(policy, robot=robot)
     return out
@@ -372,9 +382,15 @@ def to_text(ev: dict) -> str:
     return "\n".join(lines)
 
 
-def save_eval(ev: dict, history: list, path: str | Path) -> None:
+def save_eval(ev: dict, history: list, path: str | Path, episodes_per_iteration: int | None = None,
+              other_modes: dict | None = None) -> None:
+    out = {"evaluation": ev, "training": history}
+    if episodes_per_iteration:
+        out["episodes_per_iteration"] = episodes_per_iteration
+    if other_modes:
+        out["other_modes"] = other_modes  # summaries of the other learned controllers, for the record
     Path(path).parent.mkdir(parents=True, exist_ok=True)
-    Path(path).write_text(json.dumps({"evaluation": ev, "training": history}, indent=1))
+    Path(path).write_text(json.dumps(out, indent=1))
 
 
 # ---------------------------------------------------------------------------------------------------------

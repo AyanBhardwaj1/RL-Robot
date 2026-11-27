@@ -60,6 +60,22 @@ and the browser lab at `/humanoid`):
   steps up to 15 cm. It holds 95 N·s from the front and 91 from the side, and in this model it finishes
   every job except home-care routes with stairs over 15 cm. A two-wheeled self-balancing design is not
   modelled: it would need its own pendulum-on-wheels controller, not a static footprint.
+- **Reinforcement learning** (`python -m breakpoint humanoid-rl --mode residual|scratch|hip`). PPO in numpy
+  with an asymmetric actor-critic (the critic also sees payload, friction, lag and the shove), job-profile
+  domain randomisation and a per-direction adversarial curriculum; the PPO gradient is checked against finite
+  differences, and every learned policy is audited against the analytic controller on the same shifts.
+  - *Residual* (correct the capture-point footstep): learns 1–2.5 cm corrections that flip none of 750 job
+    shifts. Not a failure to learn: every side-shove step already lands at the 40 cm lateral-reach limit,
+    so no footstep decision can do better.
+  - *Hip strategy* (pendulum plus flywheel: a torso swing shifts the centroidal moment pivot): the analytic
+    rule lifts the envelope 5–11%; a learned hip policy matches it and adds about 5% on the diagonals.
+  - *From scratch* (no analytic step): starting from stepping in place, it learned to step forward after a
+    shove from behind (25 → 87 N·s, 95% of the analytic controller) but not sideways or backwards yet, and
+    a 2 cm adversarial observation error cuts its front limit from 43 to 25 N·s. Two curriculum lessons
+    (shared scales and low floors both starve hard directions) are in `docs/research/`.
+- **Fall prediction** (`python -m breakpoint fall-predict`, and live in the lab). A logistic predictor on
+  simulated recoveries, at ≤ 1% false alarms, catches 91% of held-out falls with a 507 ms median lead time,
+  against 83% and 356 ms for a capture-point rule.
 - **Reach** (`--reach`, and a slider in the lab). Holding a tote further out shifts the centre of mass
   forward: with 20 kg, from 20 to 40 cm, front shoves get easier and rear shoves harder (87 → 74 N·s).
 - **Action chunking** (`python -m breakpoint chunking`). Physical-AI policies often run a chunk of actions
@@ -195,7 +211,7 @@ hand-written backprop, and that backprop is checked against finite differences i
 | `episodes.py` | Teleop demonstration filter: replays each recorded contact through the humanoid model at the latency measured at that moment and tags the episode clean, lag (a stall or a blind link), near-fall (25% harder would fall) or fall. |
 | `hazards.py` | Hazard log with measured frequencies, 95% bounds, a risk matrix, mitigations and verify commands. |
 | `quantize.py` | FP16 and INT8 policy compression, profiled and re-audited for robustness. |
-| `cli.py` | 18 commands: `compile`, `run`, `train`, `audit`, `harden`, `regress`, `deploy`, `redteam`, `leaderboard`, `serve`, `certify`, `quantize`, and for the humanoid lab `humanoid`, `hazards`, `design`, `fleet`, `episodes` and `chunking`. `certify` writes a traceable readiness certificate (policy SHA-256, toolchain versions, git commit, scorecard, margins, deployment risk, search budget) and exits non-zero below `--min-score`. |
+| `cli.py` | 20 commands: `compile`, `run`, `train`, `audit`, `harden`, `regress`, `deploy`, `redteam`, `leaderboard`, `serve`, `certify`, `quantize`, and for the humanoid lab `humanoid`, `hazards`, `design`, `fleet`, `episodes`, `chunking`, `humanoid-rl` and `fall-predict`. `certify` writes a traceable readiness certificate (policy SHA-256, toolchain versions, git commit, scorecard, margins, deployment risk, search budget) and exits non-zero below `--min-score`. |
 | `server.py`, `static/` | FastAPI and a three.js playground. You can compile a scenario, watch the replay, or use **Shove mode**, where you push the robot live over a WebSocket and score how much impulse it absorbs before it falls. A **ghost** mode replays a second policy as a translucent overlay in the same world. |
 
 ## Quick start
@@ -217,6 +233,8 @@ python -m breakpoint design                        # which spec change buys the 
 python -m breakpoint hazards                       # hazard log with measured frequencies
 python -m breakpoint episodes --demo 200           # tag teleop demonstrations: clean, lag, near-fall, fall
 python -m breakpoint chunking                      # what open-loop action chunks cost in push recovery
+python -m breakpoint humanoid-rl --mode scratch    # learn stepping by RL, then audit it against the analytic controller
+python -m breakpoint fall-predict                  # how early a fall can be predicted, at a fixed false-alarm rate
 python -m breakpoint fleet --demo "tote handling"  # fit a site profile from shift telemetry, re-run odds
 python -m breakpoint quantize --policy runs/v2field/policy_v2field.npz --gated   # INT8 with a robustness check
 cmake -S cpp -B build-cpp && cmake --build build-cpp && ./build-cpp/breakpoint_cp bench 2   # C++ controller

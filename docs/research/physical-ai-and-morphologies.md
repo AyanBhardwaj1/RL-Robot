@@ -81,6 +81,46 @@ beat. Learned balancers in the literature beat capture-point limits by 11–20% 
 because they use whole-body effects (hip strategy, arm swing, angular momentum) that a point-mass pendulum
 does not have. Adding those is the way to give a learned policy something to learn.
 
+### Learning to step from scratch, and two curriculum lessons
+
+With no analytic footstep to correct (`--mode scratch`), the policy must discover where to step. Starting
+from a network that steps in place (25 N·s front and rear, 36–37 sideways: the ankle-only limits), the
+first run (160 iterations x 128 episodes) learned to step forward after a shove from behind, 25 → 87 N·s,
+95% of the analytic controller, but stayed at stepping-in-place levels in the other directions, and in the
+jobs it loses 52 shifts the analytic controller saves. Two curriculum lessons came out of it:
+
+1. **One shared shove scale starves hard directions.** The curriculum kept a single scale relative to the
+   analytic breaking point in each direction; where the policy was weak, every shove failed and produced
+   nothing to learn from. Fix: a scale per direction.
+2. **A per-direction scale with a low floor starves them differently.** Shrunk to 0.2 x the analytic limit,
+   a direction gets shoves the ankles absorb, which need no step, so there is no stepping decision and no
+   data: two runs then learned nothing anywhere. Fix: never draw a shove below the ankle-only limit.
+
+A learned stepper is also fragile in a way the analytic one is not: an adversarial observation error of
+2 cm (chosen by a fast-gradient-sign attack to shorten the step) cuts its front limit from 43 to 25 N·s,
+while random noise of the same size does not hurt it (Shi et al. found the same for learned quadruped
+controllers, [RSS 2024, arXiv:2405.12424](https://arxiv.org/pdf/2405.12424)).
+
+### Giving the policy something to learn: the hip strategy
+
+Real humanoids also balance by swinging the torso: a hip torque shifts the centroidal moment pivot (where
+the ground force effectively acts) by tau/(m g), beyond the foot for a moment, until the torso reaches its
+angle limit and must stop. This is the linear inverted pendulum plus flywheel of the original capture-point
+paper (Pratt et al., 2006). The lab now models it (off by default, so earlier results are unchanged): a
+bang-bang swing, accelerate then brake, timed so the torso stops at 0.4 rad, once per recovery.
+
+| Controller (120 N·m hips) | Front | Diagonal | Side |
+|---|---|---|---|
+| No hip strategy | 92 | 63 | 44 |
+| Analytic rule: full torque toward the capture point | 97 | 65 | 49 |
+| Learned hip policy (PPO, 12,800 episodes) | 96 | 68–69 | 48–49 |
+
+The analytic rule adds 5–11%, in the range learned whole-body balancers report over capture-point limits.
+The learned hip policy matches it and beats it on the diagonals by about 5%; in the jobs it saves 3 more
+shifts and loses none, which is not significant (sign test p = 0.25). The envelope gain barely reaches the
+jobs (the analytic hip fixes 1 of 750 shifts) because most job failures are shoves well past 49 N·s: an
+envelope and an operational odds can disagree, which is why Breakpoint reports both.
+
 ## Predicting falls
 
 `python -m breakpoint fall-predict` trains a logistic fall predictor on simulated recoveries from every

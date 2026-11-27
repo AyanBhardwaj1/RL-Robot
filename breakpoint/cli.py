@@ -461,7 +461,7 @@ def cmd_humanoid_rl(a: argparse.Namespace) -> int:
     ev = evaluate(policy, trials=a.trials)
     print()
     print(to_text(ev))
-    save_eval(ev, history, out / "evaluation.json")
+    save_eval(ev, history, out / "evaluation.json", episodes_per_iteration=a.episodes)
     print(f"\nwrote {out / 'evaluation.json'}" + ("" if a.policy else f" and {out / 'stepper.npz'}"))
     return 0
 

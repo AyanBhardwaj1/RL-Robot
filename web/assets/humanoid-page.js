@@ -304,14 +304,35 @@
   // ---------- learned stepping policy audit (from python -m breakpoint humanoid-rl) ----------
   fetch("/assets/data/rl.json").then((r) => r.json()).then((d) => {
     const ev = d.evaluation, tb = $("#rl-table tbody");
+    // learning curve: the curriculum's average shove scale climbs as the policy learns
+    const hist = d.training || [];
+    if (hist.length > 1) {
+      const W = 640, Hh = 200, pad = 28, xs = (i) => pad + (i / (hist.length - 1)) * (W - 2 * pad);
+      const maxY = Math.max(1, ...hist.map((h) => h.shove_scale)), ys = (v) => Hh - pad - (v / maxY) * (Hh - 2 * pad);
+      const pts = hist.map((h, i) => `${xs(i).toFixed(1)},${ys(h.shove_scale).toFixed(1)}`).join(" ");
+      $("#rl-curve").innerHTML = `<line class="axis" x1="${pad}" y1="${Hh - pad}" x2="${W - pad}" y2="${Hh - pad}"></line>`
+        + `<line class="ref" x1="${pad}" y1="${ys(1)}" x2="${W - pad}" y2="${ys(1)}"></line>`
+        + `<text class="lbl" x="${W - pad}" y="${ys(1) - 6}" text-anchor="end">analytic controller's limit</text>`
+        + `<polyline class="curve" points="${pts}"></polyline>`
+        + `<text class="lbl" x="${pad}" y="${Hh - 8}">iteration 1</text><text class="lbl" x="${W - pad}" y="${Hh - 8}" text-anchor="end">${hist.length}</text>`;
+      $("#rl-curve-cap").textContent = `Shove size the policy keeps up with, averaged over directions, relative to the analytic controller: ${hist[0].shove_scale.toFixed(2)} at the start, ${hist[hist.length - 1].shove_scale.toFixed(2)} after ${hist.length} iterations of ${n0.format(d.episodes_per_iteration || 128)} episodes.`;
+    }
     const td = (txt, cls) => { const c = document.createElement("td"); c.textContent = txt; if (cls) c.className = cls; return c; };
-    for (const [label, key] of [["Capture point (analytic)", "analytic"], ["Learned residual (RL)", "learned"]]) {
+    const MODE = { residual: ["a correction to the capture-point footstep", "Learned residual (RL)"],
+      scratch: ["the whole footstep, from scratch: it never sees the analytic step", "Learned from scratch (RL)"],
+      hip: ["the torso swing on top of analytic stepping", "Learned hip strategy (RL)"] }[ev.mode || "residual"];
+    $("#rl-mode").textContent = `The published policy learns ${MODE[0]}.`;
+    const rows = [["Capture point (analytic)", "analytic"], [MODE[1], "learned"]];
+    if (ev.envelope.in_place) rows.unshift(["Stepping in place (before learning)", "in_place"]);
+    if (ev.envelope.no_hip) rows.unshift(["No hip strategy", "no_hip"]);
+    for (const [label, key] of rows) {
       const e = ev.envelope[key], tr = document.createElement("tr");
       tr.append(td(label), ...["front", "front-left", "left", "rear"].map((k) => td(n0.format(e[k]), "num")));
       tb.appendChild(tr);
     }
     const j = ev.jobs;
-    $("#rl-note").textContent = `Jobs, ${j.trials_per_job} paired shifts each: the learned policy saves ${j.fixed} shifts the analytic controller lost and loses ${j.broken} it saved (sign test p = ${j.p_value}).`;
+    const shifts = (n) => `${n} shift${n === 1 ? "" : "s"}`;
+    $("#rl-note").textContent = `Jobs, ${j.trials_per_job} paired shifts each: the learned policy saves ${shifts(j.fixed)} the analytic controller lost and loses ${shifts(j.broken)} it saved (sign test p ${j.p_value < 0.001 ? "< 0.001" : `= ${j.p_value}`}).`;
     const at = ev.attack, ta = $("#rl-attack tbody");
     if (at) {
       at.rows.forEach((r) => {

@@ -102,3 +102,9 @@
 #chunk-table td a, #levers-table td a { font-weight: 600; white-space: nowrap; }
 .hum-rl .tablewrap + .lever-note + .tablewrap { margin-top: 10px; }
 .ctrl-pick { margin-top: 6px; }
+#rl-curve { width: 100%; max-width: 760px; height: auto; display: block; }
+#rl-curve .axis { stroke: var(--char-3); }
+#rl-curve .ref { stroke: #8fb7e8; stroke-dasharray: 6 4; }
+#rl-curve .curve { fill: none; stroke: var(--orange); stroke-width: 3; }
+#rl-curve .lbl { fill: var(--ink-on-dark); font: 600 12px "Schibsted Grotesk", sans-serif; }
+.rl-curve figcaption { font-size: var(--step-small); margin-top: 6px; }
