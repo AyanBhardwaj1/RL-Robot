@@ -315,6 +315,11 @@ expert at 20 and 30 kg (122 of 122, 134 of 136), as robust as the analytic contr
 range (90 of 148), and the 2 cm input attack (it was not adversarially trained). So the loop does converge
 when failures accumulate, here in four rounds on one seed; it is the next candidate for the published
 stepper, after a review and more seeds. Only a full re-audit after every round showed which mole came back up.
+
+Adding adversarial training to that round-4 recipe (`--adv-eps 0.02`) made it the most attack-robust policy
+of the session (80 / 62 / 44 N·s under the 2 cm input attack, against 25 / 36 / 37), with 0 saved / 1 lost on
+jobs, but brought back three small holes (rear 25.5–28, side 41.5–42, front 84–84.5) and the 30 kg weakness
+(69 of 136). Each new objective has to join the accumulated loop rather than be bolted on after it.
 **Under estimate errors the learned stepper is the fragile one**: a 10% underestimate or 2 cm of noise takes
 its first fall from 78 to around 20 N·s, while the analytic controller barely moves. **Here the shield
 helps**: falling back to the analytic step restores most of the 10% case (90 / 58 / 38) and some of the
