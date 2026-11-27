@@ -29,7 +29,7 @@ import itertools
 import json
 import math
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import numpy as np
@@ -59,7 +59,8 @@ class StepPolicy:
 
     seed: int = 0
     hidden: int = 64
-    mode: str = "residual"  # "residual": correct the analytic footstep; "scratch": choose the footstep with no analytic help
+    mode: str = "residual"  # "residual": correct the analytic footstep; "scratch": choose the footstep with no analytic
+    # help; "hip": steps stay analytic and the policy chooses the torso swing (direction and strength)
     actor: MLP = field(init=False)
     critic: MLP = field(init=False)
     log_std: np.ndarray = field(init=False)
@@ -88,6 +89,8 @@ class StepPolicy:
         """The correction handed to ``recover`` (which adds it to the analytic step)."""
         if self.mode == "scratch":  # the whole footstep: cancel the analytic one
             return MAX_STEP_ABS * np.clip(a, -1.0, 1.0) - obs[8:10]
+        if self.mode == "hip":  # a torso-swing command: direction, and strength up to 1
+            return np.clip(a, -1.0, 1.0)
         return MAX_RESIDUAL * np.clip(a, -1.0, 1.0)
 
     def deterministic(self):
@@ -138,20 +141,33 @@ class RLConfig:
     mode: str = "residual"
     start_scale: float = 1.0  # first shove size relative to the analytic breaking point
     min_scale: float = 0.7
+    hip_torque: float = 120.0  # N·m the robot gets in "hip" mode
     touchdown_cost: float = 0.0  # per metre between the landed foot and the capture point at touchdown (dense shaping)
     init_log_std: float = -0.7  # exploration noise at the start, in normalised action units (x MAX_RESIDUAL metres)
 
 
 class Curriculum:
-    """Adaptive shove scale (EMA of success) and an adversary over shove directions."""
+    """Adaptive shove size per direction (moving average of success) and an adversary over directions.
+
+    Each of the 8 direction bins keeps its own scale (shove size relative to the analytic controller's
+    breaking point in that direction): a single shared scale leaves directions the policy cannot yet handle
+    at shoves it always fails, so they never produce a success to learn from. Per-bin scales keep every
+    direction at the edge of the policy's current skill, and the adversary still favours the bins that fail
+    most often.
+    """
 
     def __init__(self, envelope: dict[str, float], rng: np.random.Generator, start: float = 1.0, floor: float = 0.7):
         self.env = envelope
         self.rng = rng
-        self.scale = start  # shove size relative to the analytic controller's breaking point in that direction
+        self.scales = np.full(DIR_BINS, start)
         self.floor = floor
         self.ema = 0.5
+        self.bin_ema = np.full(DIR_BINS, 0.5)
         self.dir_fail = np.full(DIR_BINS, 0.5)  # EMA of failure per direction bin
+
+    @property
+    def scale(self) -> float:
+        return float(np.mean(self.scales))
 
     def sample(self) -> tuple[float, float]:
         w = np.exp(3.0 * self.dir_fail)
@@ -159,16 +175,17 @@ class Curriculum:
         b = int(self.rng.choice(DIR_BINS, p=w))
         deg = -180.0 + (b + self.rng.random()) * 360.0 / DIR_BINS
         ref = _envelope_at(self.env, deg)
-        return float(ref * self.scale * self.rng.uniform(0.75, 1.1)), deg
+        return float(ref * self.scales[b] * self.rng.uniform(0.75, 1.1)), deg
 
     def update(self, deg: float, success: bool) -> None:
         b = int(((deg + 180.0) % 360.0) // (360.0 / DIR_BINS))
         self.dir_fail[b] = 0.9 * self.dir_fail[b] + 0.1 * (0.0 if success else 1.0)
+        self.bin_ema[b] = 0.9 * self.bin_ema[b] + 0.1 * float(success)
         self.ema = 0.95 * self.ema + 0.05 * float(success)
-        if self.ema > 0.65:
-            self.scale = min(1.6, self.scale * 1.01)
-        elif self.ema < 0.45:
-            self.scale = max(self.floor, self.scale * 0.99)
+        if self.bin_ema[b] > 0.65:
+            self.scales[b] = min(1.6, self.scales[b] * 1.03)
+        elif self.bin_ema[b] < 0.45:
+            self.scales[b] = max(self.floor, self.scales[b] * 0.97)
 
 
 def _envelope_at(env: dict[str, float], deg: float) -> float:
@@ -179,6 +196,13 @@ def _envelope_at(env: dict[str, float], deg: float) -> float:
         if a0 <= deg <= a1:
             return v0 + (v1 - v0) * (deg - a0) / (a1 - a0)
     return pts[1][1]
+
+
+def controller(policy: StepPolicy, f, robot: Humanoid, hip_torque: float = 120.0):
+    """(robot, kwargs) so that recover(..., robot, cond, **kwargs) runs policy callable f in the right slot."""
+    if policy.mode == "hip":
+        return (replace(robot, hip_torque=hip_torque), {"hip": f})
+    return (robot, {"stepper": f})
 
 
 def _episode(policy: StepPolicy, rng: np.random.Generator, cur: Curriculum, cfg: RLConfig, robot: Humanoid) -> tuple:
@@ -200,8 +224,8 @@ def _episode(policy: StepPolicy, rng: np.random.Generator, cur: Curriculum, cfg:
         return policy.residual(a, obs)
 
     misses: list[float] = []
-    r = recover(impulse, deg, robot, cond, stepper=stepper,
-                on_touchdown=lambda e: misses.append(float(np.linalg.norm(e))))
+    rob, kw = controller(policy, stepper, robot, cfg.hip_torque)
+    r = recover(impulse, deg, rob, cond, on_touchdown=lambda e: misses.append(float(np.linalg.norm(e))), **kw)
     cur.update(deg, r.recovered)
     if not obs_l:
         return [], r.recovered
@@ -239,7 +263,8 @@ def train(cfg: RLConfig = RLConfig(), robot: Humanoid = Humanoid(), log=print, p
     if policy is None:
         policy = StepPolicy(seed=cfg.seed, mode=cfg.mode)
         policy.log_std[:] = cfg.init_log_std
-    env = {k: breaking_point(DIRECTIONS[k], robot, iters=9) for k in DIRECTIONS}
+    ref = controller(policy, None, robot, cfg.hip_torque)[0]  # shoves scale to the analytic controller on this body
+    env = {k: breaking_point(DIRECTIONS[k], ref, iters=9) for k in DIRECTIONS}
     cur = Curriculum(env, rng, start=cfg.start_scale, floor=cfg.min_scale)
     params = [*policy.actor.params(), *policy.critic.params()]
     opt = Adam(params, lr=cfg.lr)
@@ -282,13 +307,14 @@ def train(cfg: RLConfig = RLConfig(), robot: Humanoid = Humanoid(), log=print, p
     return policy, history
 
 
-def envelope_with(stepper, robot: Humanoid = Humanoid(), cond: Conditions = Conditions(), iters: int = 12) -> dict:
-    return {k: _bisect(lambda j, d=d: recover(j, d, robot, cond, stepper=stepper).recovered, 200.0, iters)
+def envelope_with(stepper, robot: Humanoid = Humanoid(), cond: Conditions = Conditions(), iters: int = 12,
+                  slot: str = "stepper") -> dict:
+    return {k: _bisect(lambda j, d=d: recover(j, d, robot, cond, **{slot: stepper}).recovered, 200.0, iters)
             for k, d in DIRECTIONS.items()}
 
 
-def paired_job_odds(stepper, trials: int = 150, seed: int = 0, robot: Humanoid = Humanoid()) -> dict:
-    """Analytic vs learned on the same sampled shifts per job: fixed / broken shifts and a sign test."""
+def paired_job_odds(stepper, trials: int = 150, seed: int = 0, robot: Humanoid = Humanoid(), slot: str = "stepper") -> dict:
+    """Analytic vs learned on the same body and the same sampled shifts per job: fixed / broken and a sign test."""
     out, fixed_all, broken_all = {}, 0, 0
     for job, prof in JOBS.items():
         rng = job_rng(job, seed)
@@ -296,7 +322,7 @@ def paired_job_odds(stepper, trials: int = 150, seed: int = 0, robot: Humanoid =
         for _ in range(trials):
             cond, imp, ang = prof.sample(rng)
             base_ok.append(recover(imp, ang, robot, cond).recovered)
-            new_ok.append(recover(imp, ang, robot, cond, stepper=stepper).recovered)
+            new_ok.append(recover(imp, ang, robot, cond, **{slot: stepper}).recovered)
         b, nw = np.array(base_ok), np.array(new_ok)
         fixed, broken = int(np.sum(~b & nw)), int(np.sum(b & ~nw))
         fixed_all += fixed
@@ -307,12 +333,19 @@ def paired_job_odds(stepper, trials: int = 150, seed: int = 0, robot: Humanoid =
             "p_value": round(sign_test_p(fixed_all, broken_all), 4)}
 
 
-def evaluate(policy: StepPolicy, trials: int = 150, robot: Humanoid = Humanoid(), attack: bool = True) -> dict:
-    stepper = policy.deterministic()
-    out = {"envelope": {"analytic": {k: breaking_point(d, robot) for k, d in DIRECTIONS.items()},
-                        "learned": envelope_with(stepper, robot)},
-           "jobs": paired_job_odds(stepper, trials=trials, robot=robot)}
-    if attack:
+def evaluate(policy: StepPolicy, trials: int = 150, robot: Humanoid = Humanoid(), attack: bool = True,
+             hip_torque: float = 120.0) -> dict:
+    """The learned policy against the analytic controller on the same body (with the hip, in "hip" mode)."""
+    f = policy.deterministic()
+    rob, kw = controller(policy, f, robot, hip_torque)
+    slot = next(iter(kw))
+    out = {"mode": policy.mode,
+           "envelope": {"analytic": {k: breaking_point(d, rob) for k, d in DIRECTIONS.items()},
+                        "learned": envelope_with(f, rob, slot=slot)},
+           "jobs": paired_job_odds(f, trials=trials, robot=rob, slot=slot)}
+    if policy.mode == "hip":
+        out["envelope"]["no_hip"] = {k: breaking_point(d, robot) for k, d in DIRECTIONS.items()}
+    elif attack:
         out["attack"] = observation_attack(policy, robot=robot)
     return out
 

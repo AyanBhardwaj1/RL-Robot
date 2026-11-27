@@ -55,6 +55,11 @@ class Humanoid:
     max_step_up: float = 0.18  # m, tallest step the legs can climb
     ankle_torque: float = 150.0  # N·m per ankle: caps how far the CoP can move from the ankle
     swing_load_factor: float = 0.6  # swing slows by this fraction per body-mass of payload
+    # Hip strategy (linear inverted pendulum plus flywheel, Pratt et al. 2006): swinging the torso shifts the
+    # centroidal moment pivot by tau/(m g) for a moment. Off by default (0 N·m), so every other result is unchanged.
+    hip_torque: float = 0.0  # N·m the hips can put on the torso
+    torso_inertia: float = 5.0  # kg·m² of the upper body about the hips
+    torso_max_angle: float = 0.4  # rad the torso may swing before it must stop
 
     @property
     def omega(self) -> float:
@@ -129,7 +134,7 @@ def _ticks(latency_s: float) -> int:
 
 
 def recover(impulse: float, direction_deg: float, robot: Humanoid = Humanoid(), cond: Conditions = Conditions(),
-            record: bool = False, horizon_s: float = 5.0, stepper=None, on_touchdown=None) -> Recovery:
+            record: bool = False, horizon_s: float = 5.0, stepper=None, on_touchdown=None, hip=None) -> Recovery:
     """Simulate a CoM impulse (N·s) and the capture-point stepping controller.
 
     The robot starts in double support; the push lands on the CoM. The controller:
@@ -187,6 +192,7 @@ def recover(impulse: float, direction_deg: float, robot: Humanoid = Humanoid(), 
     cop_sum = (e_n - 1.0) * p0
     tick = 0
     swing_stance = stance.copy()  # the loaded foot during the first swing (set when the step is planned)
+    hip_decided, hip_t0, hip_dir, hip_amp, hip_t1 = False, None, np.zeros(2), 0.0, 0.0
 
     while t < horizon_s:
         xi = x + v / w + bias
@@ -212,10 +218,15 @@ def recover(impulse: float, direction_deg: float, robot: Humanoid = Humanoid(), 
             # slip if the same shove would have been recovered on a floor with ample grip.
             if cond.friction < GRIPPY:
                 grippy = recover(impulse, direction_deg, robot, replace(cond, friction=GRIPPY), horizon_s=horizon_s,
-                                 stepper=stepper)  # (the counterfactual reports no touchdowns)
+                                 stepper=stepper, hip=hip)  # (the counterfactual reports no touchdowns)
                 if not grippy.recovered:  # the cause comes first; the event (steps, time) is this run's slip
                     rec.reason = f"{grippy.reason}: the foot slipped first, {t:.2f} s after the shove; ample grip would not have saved it"
             break
+        if hip_t0 is not None and t - hip_t0 < 2 * hip_t1:
+            # bang-bang torso swing: accelerate the torso, then brake so it stops at its angle limit; the
+            # centroidal moment pivot (what drives the CoM) moves by tau/(m g), forward then back
+            sign = 1.0 if t - hip_t0 < hip_t1 else -1.0
+            p = p + sign * hip_amp * robot.hip_torque / (m * G) * hip_dir
         if latency_steps:
             j = tick % latency_steps
             cop_sum = e_dt * cop_sum + (e_dt - 1.0) * p - e_n * (e_dt - 1.0) * cop_ring[j]
@@ -237,11 +248,21 @@ def recover(impulse: float, direction_deg: float, robot: Humanoid = Humanoid(), 
             # step where the (estimated) capture point will be at touchdown, given the CoP during the swing
             pred = p_swing + (est - p_swing) * math.exp(w * swing)
             step_vec = pred - stance
+            obs = np.array([x[0] - stance[0], x[1] - stance[1], v[0], v[1], est[0] - stance[0], est[1] - stance[1],
+                            float(steps), 1.0 if double_support else 0.0, step_vec[0], step_vec[1]])
+            if robot.hip_torque > 0 and not hip_decided:
+                # one torso swing per recovery (it cannot swing back in time): the analytic rule throws it
+                # fully toward the capture point; a learned `hip` policy chooses direction and strength
+                hip_decided = True
+                err = est - p
+                h = np.asarray(hip(obs), dtype=float)[:2] if hip is not None else err / (np.linalg.norm(err) + 1e-12)
+                amp = min(1.0, float(np.linalg.norm(h)))
+                if amp > 0.05:
+                    hip_t0, hip_dir, hip_amp = t, h / np.linalg.norm(h), amp
+                    hip_t1 = math.sqrt(robot.torso_max_angle * robot.torso_inertia / (amp * robot.hip_torque))
             if stepper is not None:
                 # a learned residual on the analytic footstep; the physical limits below still apply
                 # (reach and lateral reach clip whatever the policy asks for: safety by projection)
-                obs = np.array([x[0] - stance[0], x[1] - stance[1], v[0], v[1], est[0] - stance[0], est[1] - stance[1],
-                                float(steps), 1.0 if double_support else 0.0, step_vec[0], step_vec[1]])
                 step_vec = step_vec + np.asarray(stepper(obs), dtype=float)[:2]
             reach = float(np.linalg.norm(step_vec))
             if reach > robot.max_step:

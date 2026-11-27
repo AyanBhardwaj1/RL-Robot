@@ -94,3 +94,24 @@ def test_scratch_policy_sets_the_whole_footstep_and_never_sees_the_analytic_one(
     assert np.allclose(pol.mean(obs), pol.mean(other))
     assert np.allclose(obs[8:10] + pol.deterministic()(obs), want)  # recover() adds the residual to the analytic step
     assert np.allclose(other[8:10] + pol.deterministic()(other), want)
+
+
+def test_curriculum_scales_each_direction_on_its_own():
+    from breakpoint.humanoid_rl import DIR_BINS, Curriculum
+
+    env = {k: 50.0 for k in ("front", "front-left", "left", "rear-left", "rear", "rear-right", "right", "front-right")}
+    cur = Curriculum(env, np.random.default_rng(0), start=0.5, floor=0.2)
+    easy, hard = -180.0 + 0.5 * 360 / DIR_BINS, -180.0 + 4.5 * 360 / DIR_BINS  # bins 0 and 4
+    for _ in range(60):
+        cur.update(easy, True)
+        cur.update(hard, False)
+    assert cur.scales[0] > 0.5 > cur.scales[4] >= 0.2
+    assert cur.dir_fail[4] > cur.dir_fail[0]  # the adversary now prefers the hard direction
+
+
+def test_hip_mode_policy_trains_and_is_audited_against_the_analytic_hip():
+    pol, hist = train(RLConfig(iterations=1, episodes_per_iter=16, seed=5, mode="hip"), log=lambda *_: None)
+    assert pol.mode == "hip" and len(hist) == 1
+    ev = evaluate(pol, trials=4, attack=False)
+    assert set(ev["envelope"]) == {"analytic", "learned", "no_hip"}
+    assert ev["envelope"]["analytic"]["left"] > ev["envelope"]["no_hip"]["left"]

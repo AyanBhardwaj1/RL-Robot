@@ -449,9 +449,14 @@ def cmd_humanoid_rl(a: argparse.Namespace) -> int:
     if a.policy:
         policy, history = StepPolicy.load(a.policy), []
     else:
-        print(f"Training a residual stepping policy: {a.iterations} iterations x {a.episodes} episodes "
-              "(asymmetric actor-critic PPO, job-profile domain randomisation, adaptive adversarial shoves)")
-        policy, history = train(RLConfig(iterations=a.iterations, episodes_per_iter=a.episodes, seed=a.seed))
+        print(f"Training a {a.mode} policy: {a.iterations} iterations x {a.episodes} episodes "
+              "(asymmetric actor-critic PPO, job-profile domain randomisation, per-direction adversarial curriculum)")
+        cfg = {"residual": RLConfig(iterations=a.iterations, episodes_per_iter=a.episodes, seed=a.seed),
+               "scratch": RLConfig(iterations=a.iterations, episodes_per_iter=a.episodes, seed=a.seed, mode="scratch",
+                                   lr=1e-3, start_scale=0.3, min_scale=0.2, residual_cost=0.0),
+               "hip": RLConfig(iterations=a.iterations, episodes_per_iter=a.episodes, seed=a.seed, mode="hip", lr=1e-3,
+                               residual_cost=0.0)}[a.mode]
+        policy, history = train(cfg)
         policy.save(out / "stepper.npz")
     ev = evaluate(policy, trials=a.trials)
     print()
@@ -632,6 +637,9 @@ def main(argv: list[str] | None = None) -> int:
     ch.set_defaults(fn=cmd_chunking)
 
     hr = sub.add_parser("humanoid-rl", help="train a learned residual stepping policy and audit it against the analytic one")
+    hr.add_argument("--mode", choices=("residual", "scratch", "hip"), default="residual",
+                    help="residual: correct the analytic footstep; scratch: learn stepping with no analytic help; "
+                         "hip: learn the torso swing (hip strategy) on top of analytic stepping")
     hr.add_argument("--iterations", type=int, default=100)
     hr.add_argument("--episodes", type=int, default=128, help="episodes per PPO iteration")
     hr.add_argument("--seed", type=int, default=0)

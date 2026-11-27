@@ -374,3 +374,20 @@ def test_fall_predictor_trades_lead_time_for_false_alarms_and_beats_chance():
     assert at_false_alarm(rows, 1.0)["catch_rate"] > 0.5
     c = compare(episodes_per_job=10, seed=2)
     assert set(c["budgets"]) == {"1%", "5%", "10%"}
+
+
+def test_hip_strategy_is_off_by_default_and_helps_when_on():
+    """Linear inverted pendulum plus flywheel: a torso swing shifts the centroidal moment pivot for a moment."""
+    from dataclasses import replace
+
+    base = Humanoid()
+    assert base.hip_torque == 0.0
+    hip = replace(base, hip_torque=120.0)
+    for deg in (180.0, -90.0):
+        assert breaking_point(deg, hip, iters=10) > breaking_point(deg, base, iters=10)
+    # a learned hip command of zero means "don't swing the torso": identical to no hip at all
+    a = recover(45.0, -90.0, hip, hip=lambda obs: np.zeros(2))
+    b = recover(45.0, -90.0, base)
+    assert (a.recovered, a.steps, round(a.time_s, 3)) == (b.recovered, b.steps, round(b.time_s, 3))
+    # more torque cannot beat the torso's angle limit: the swing just gets shorter
+    assert breaking_point(-90.0, replace(base, hip_torque=400.0), iters=10) <= breaking_point(-90.0, hip, iters=10) + 2
