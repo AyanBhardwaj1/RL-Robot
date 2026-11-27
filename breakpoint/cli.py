@@ -454,7 +454,7 @@ def cmd_humanoid_rl(a: argparse.Namespace) -> int:
 
         print(f"Behaviour cloning from the capture-point controller, then {a.dagger} DAgger rounds")
         policy, history = imitate(episodes=a.episodes * 8, dagger_rounds=a.dagger, seed=a.seed, adv_eps=a.adv_eps,
-                                  hidden=a.hidden)
+                                  hidden=a.hidden, focus=a.focus)
         if a.finetune:  # then PPO on reward, from the cloned policy, with little exploration noise
             print(f"PPO fine-tuning for {a.finetune} iterations")
             policy.log_std[:] = -1.6
@@ -665,6 +665,8 @@ def main(argv: list[str] | None = None) -> int:
                     help="--mode imitate: adversarial training, adding states perturbed by up to this many m or m/s")
     hr.add_argument("--history", help="with --policy: the training history JSON to publish alongside the audit")
     hr.add_argument("--hidden", type=int, default=64, help="--mode imitate: hidden units per layer")
+    hr.add_argument("--focus", type=float, default=0.0,
+                    help="--mode imitate: share of each DAgger round aimed at heavy-load front/rear shoves")
     hr.add_argument("--touchdown-cost", type=float, default=0.0,
                     help="--mode scratch: dense reward, penalty per metre between the new foot and the capture point")
     hr.add_argument("--iterations", type=int, default=100)

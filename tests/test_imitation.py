@@ -47,3 +47,12 @@ def test_adversarial_copies_stay_within_budget_and_only_touch_attackable_inputs(
     mask = np.ones(xs.shape[1], bool)
     mask[ATTACKABLE] = False
     assert np.all(d[:, mask] == 0)
+
+
+def test_focus_shoves_target_heavy_loads_front_and_rear():
+    from breakpoint.imitation import _focus_shoves
+
+    sh = _focus_shoves(np.random.default_rng(0), 6, Humanoid())
+    assert all(15.0 <= c.payload_kg <= 30.0 for _, _, c in sh)
+    assert all(min(abs(d - 180.0), abs(d)) <= 10.0 + 1e-9 for _, d, _ in sh)
+    assert all(i > 0 for i, _, _ in sh)

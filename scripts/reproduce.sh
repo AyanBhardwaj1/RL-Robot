@@ -63,5 +63,7 @@ for s in 1 2; do
   python -m breakpoint humanoid-rl --mode imitate --episodes 150 --dagger 4 --seed $s --out runs/humanoid/extra/imitate_s$s
 done
 python -m breakpoint humanoid-rl --mode scratch --iterations 250 --seed 6 --out runs/humanoid/extra/scratch_s6
+# audit-driven data: seed 1 again, with 30% of each DAgger round aimed at the heavy-load weak spot its audit found
+python -m breakpoint humanoid-rl --mode imitate --episodes 150 --dagger 4 --seed 1 --focus 0.3 --out runs/humanoid/extra/imitate_s1_focus
 python scripts/export_policy.py runs/humanoid/rl/stepper.npz runs/humanoid/rl/stepper.txt
 python -m breakpoint fall-predict --out runs/humanoid/fall_predict.json
