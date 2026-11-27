@@ -26,9 +26,14 @@
     reach: (r) => ({ max_step: r.max_step + 0.10 }),
     ankle: (r) => ({ ankle_torque: r.ankle_torque * 1.25 }),
   };
+  // the learned residual stepping policy (python -m breakpoint humanoid-rl), loaded from stepper.json
+  let learned = null;
+  const useLearned = () => !!learned && (document.querySelector('input[name="ctrl"]:checked') || {}).value === "learned";
   function biped() {
     const on = [...document.querySelectorAll('input[name="lever"]:checked')].map((i) => i.value);
-    return on.reduce((r, k) => Object.assign(r, LEVERS[k](r)), Object.assign({}, H.BIPED, { kind: "biped" }));
+    const r = on.reduce((acc, k) => Object.assign(acc, LEVERS[k](acc)), Object.assign({}, H.BIPED, { kind: "biped" }));
+    if (useLearned()) r.stepper = learned;
+    return r;
   }
   function bodyKind() { return document.querySelector('input[name="body"]:checked').value; }
   const onWheels = () => bodyKind() !== "biped"; // wheeled base or wheel-legged hybrid: drives instead of stepping
@@ -265,6 +270,29 @@
     });
   }).catch(() => { $("#jobs-table tbody").innerHTML = "<tr><td colspan=5>Run python -m breakpoint humanoid to produce this table.</td></tr>"; });
 
+  // ---------- learned stepping policy audit (from python -m breakpoint humanoid-rl) ----------
+  fetch("/assets/data/rl.json").then((r) => r.json()).then((d) => {
+    const ev = d.evaluation, tb = $("#rl-table tbody");
+    const td = (txt, cls) => { const c = document.createElement("td"); c.textContent = txt; if (cls) c.className = cls; return c; };
+    for (const [label, key] of [["Capture point (analytic)", "analytic"], ["Learned residual (RL)", "learned"]]) {
+      const e = ev.envelope[key], tr = document.createElement("tr");
+      tr.append(td(label), ...["front", "front-left", "left", "rear"].map((k) => td(n0.format(e[k]), "num")));
+      tb.appendChild(tr);
+    }
+    const j = ev.jobs;
+    $("#rl-note").textContent = `Jobs, ${j.trials_per_job} paired shifts each: the learned policy saves ${j.fixed} shifts the analytic controller lost and loses ${j.broken} it saved (sign test p = ${j.p_value}).`;
+    const at = ev.attack, ta = $("#rl-attack tbody");
+    if (at) {
+      at.rows.forEach((r) => {
+        const tr = document.createElement("tr");
+        const f = (x) => `${n0.format(x.front)} / ${n0.format(x.left)} N·s`;
+        tr.append(td(r.eps ? `±${Math.round(r.eps * 100)} cm or cm/s` : "none"), td(f(r.random), "num"), td(f(r.adversarial), "num"));
+        ta.appendChild(tr);
+      });
+      $("#rl-attack-note").textContent = `The analytic controller does not read these inputs: ${n0.format(at.analytic.front)} / ${n0.format(at.analytic.left)} N·s whatever the error. Adversarial errors are chosen to shorten the learned step (Shi et al., RSS 2024).`;
+    } else { $("#rl-attack").hidden = true; }
+  }).catch(() => { $("#rl-table tbody").innerHTML = "<tr><td colspan=5>Run python -m breakpoint humanoid-rl to train and audit the policy.</td></tr>"; $("#rl-attack").hidden = true; });
+
   // ---------- action chunking (from python -m breakpoint chunking) ----------
   fetch("/assets/data/chunking.json").then((r) => r.json()).then((all) => {
     // one table per body (python -m breakpoint chunking writes them all); older files hold a single table
@@ -359,7 +387,22 @@
     const el = $("#" + id);
     el.addEventListener("input", () => { $(`#${id}-out`).textContent = outs[id](el.value); if (id !== "imp") refreshEnvelope(); });
   });
-  const syncLevers = () => document.querySelectorAll('input[name="lever"]').forEach((c) => { c.disabled = onWheels(); });
+  const syncLevers = () => {
+    document.querySelectorAll('input[name="lever"]').forEach((c) => { c.disabled = onWheels(); });
+    document.querySelectorAll('input[name="ctrl"]').forEach((c) => { c.disabled = onWheels() || (c.value === "learned" && !learned); });
+  };
+  document.querySelectorAll('input[name="ctrl"]').forEach((c) => c.addEventListener("change", () => { refreshEnvelope(); shove(last.dir); }));
+  if (window.BreakpointPolicy) {
+    fetch("/assets/data/stepper.json").then((r) => (r.ok ? r.json() : null)).then((w) => {
+      if (!w) return;
+      learned = window.BreakpointPolicy.makeStepper(w);
+      syncLevers();
+      if (new URLSearchParams(location.search).get("ctrl") === "learned") {
+        document.querySelector('input[name="ctrl"][value="learned"]').checked = true;
+        refreshEnvelope(); shove(last.dir);
+      }
+    }).catch(() => {});
+  }
   document.querySelectorAll('input[name="body"]').forEach((r) => r.addEventListener("change", () => { syncLevers(); shove(last.dir); drawCapMap(); }));
   document.querySelectorAll('input[name="lever"]').forEach((c) => c.addEventListener("change", () => { refreshEnvelope(); shove(last.dir); }));
   document.querySelectorAll(".dir-pad button").forEach((b) => b.addEventListener("click", () => shove(+b.dataset.d)));
@@ -422,6 +465,7 @@
     const q = new URLSearchParams();
     SLIDERS.forEach((id) => { const el = $("#" + id); if (el.value !== el.defaultValue) q.set(id, el.value); });
     if (onWheels()) q.set("body", bodyKind());
+    if (useLearned()) q.set("ctrl", "learned");
     const on = [...document.querySelectorAll('input[name="lever"]:checked')].map((i) => i.value);
     if (on.length) q.set("levers", on.join(","));
     if (last.dir !== -90) q.set("dir", String(last.dir));

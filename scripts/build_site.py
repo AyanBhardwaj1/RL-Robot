@@ -123,6 +123,14 @@ def main(out: Path | None = None, replays: bool = True) -> int:
     chunking = ROOT / "runs" / "humanoid" / "chunking.json"
     if chunking.is_file():
         shutil.copy2(chunking, data / "chunking.json")
+    stepper = ROOT / "runs" / "humanoid" / "rl" / "stepper.npz"
+    if stepper.is_file():  # the learned residual stepping policy, for the lab's "learned stepping" toggle
+        from breakpoint.humanoid_rl import StepPolicy
+
+        (data / "stepper.json").write_text(json.dumps(StepPolicy.load(stepper).to_json(), separators=(",", ":")))
+    rl_eval = ROOT / "runs" / "humanoid" / "rl" / "evaluation.json"
+    if rl_eval.is_file():
+        shutil.copy2(rl_eval, data / "rl.json")
     levers = ROOT / "runs" / "humanoid" / "levers.json"
     if levers.is_file():
         shutil.copy2(levers, data / "levers.json")

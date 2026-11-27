@@ -358,3 +358,19 @@ def test_chunking_tables_cover_every_body():
     assert list(t["bodies"]) == list(BODIES)
     worst = {n: b["rows"][1]["worst"]["front"] for n, b in t["bodies"].items()}  # 200 ms chunks, worst moment
     assert worst["wheel-legged"] > worst["biped"]  # the drive corrects late; a foot must be placed in time
+
+
+def test_fall_predictor_trades_lead_time_for_false_alarms_and_beats_chance():
+    from breakpoint.fall_predict import at_false_alarm, compare, dataset, logistic_scores, tradeoff, train_logistic
+
+    eps = dataset(episodes_per_job=12, seed=1)
+    assert any(e["fell"] for e in eps) and any(not e["fell"] for e in eps)
+    for e in eps:  # features only from before the fall: nothing recorded after the robot is down
+        assert e["t"][-1] <= e["fall_time"] + 1e-9
+    model = train_logistic(eps)
+    rows = tradeoff(eps, lambda x: logistic_scores(model, x), [0.2, 0.5, 0.8, 0.95])
+    far = [r["false_alarm_rate"] for r in rows]
+    assert far == sorted(far, reverse=True)  # a higher threshold never raises more false alarms
+    assert at_false_alarm(rows, 1.0)["catch_rate"] > 0.5
+    c = compare(episodes_per_job=10, seed=2)
+    assert set(c["budgets"]) == {"1%", "5%", "10%"}

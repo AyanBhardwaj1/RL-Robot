@@ -1,0 +1,96 @@
+"""Humanoid reinforcement learning: residual stepping policy, PPO maths and the evaluation harness."""
+
+import numpy as np
+import pytest
+
+from breakpoint.humanoid import Conditions, recover
+from breakpoint.humanoid_rl import ACT_DIM, OBS_DIM, RLConfig, StepPolicy, actor_loss_and_grads, evaluate, paired_job_odds, train
+
+
+def test_zero_residual_is_exactly_the_analytic_controller():
+    zero = lambda obs: np.zeros(2)
+    for imp, deg, c in [(40, -90, Conditions()), (60, 180, Conditions(latency_s=0.1)), (50, 45, Conditions(payload_kg=15))]:
+        a, b = recover(imp, deg, cond=c), recover(imp, deg, cond=c, stepper=zero)
+        assert (a.recovered, a.steps, a.reason, a.time_s) == (b.recovered, b.steps, b.reason, b.time_s)
+
+
+def test_physical_limits_clip_whatever_the_policy_asks():
+    """A residual of 10 m must still be clipped to leg reach: the policy cannot command an impossible step."""
+    huge = lambda obs: np.array([10.0, 10.0])
+    r = recover(40, 0, stepper=huge, record=True)
+    assert r.footsteps
+    prev = np.zeros(2)  # each step is measured from the foot it leaves (the first from the stance centre)
+    for _, x, y, _ in r.footsteps:
+        d = np.array([x, y]) - prev
+        assert abs(d[1]) <= 0.40 + 1e-4 and np.linalg.norm(d) <= 0.55 + 1e-4
+        prev = np.array([x, y])
+
+
+def test_actor_gradient_matches_finite_differences():
+    rng = np.random.default_rng(1)
+    pol = StepPolicy(seed=2, hidden=8)
+    cfg = RLConfig(ent_coef=0.01)
+    on = rng.standard_normal((12, OBS_DIM))
+    act = rng.standard_normal((12, ACT_DIM)) * 0.5
+    mu = pol.actor(on)
+    old_lp = -0.5 * np.sum(((act - mu) / np.exp(pol.log_std)) ** 2 + 2 * pol.log_std + np.log(2 * np.pi), axis=1) + 0.05
+    adv = rng.standard_normal(12)
+    _, g, g_std = actor_loss_and_grads(pol, on, act, old_lp, adv, cfg)
+    eps = 1e-6
+    for pi, (p, gp) in enumerate(zip(pol.actor.params(), g)):
+        idx = tuple(rng.integers(s) for s in p.shape)
+        old = p[idx]
+        p[idx] = old + eps
+        lp_ = actor_loss_and_grads(pol, on, act, old_lp, adv, cfg)[0]
+        p[idx] = old - eps
+        lm_ = actor_loss_and_grads(pol, on, act, old_lp, adv, cfg)[0]
+        p[idx] = old
+        assert gp[idx] == pytest.approx((lp_ - lm_) / (2 * eps), rel=1e-4, abs=1e-7), pi
+    old = pol.log_std[0]
+    pol.log_std[0] = old + eps
+    lp_ = actor_loss_and_grads(pol, on, act, old_lp, adv, cfg)[0]
+    pol.log_std[0] = old - eps
+    lm_ = actor_loss_and_grads(pol, on, act, old_lp, adv, cfg)[0]
+    pol.log_std[0] = old
+    assert g_std[0] == pytest.approx((lp_ - lm_) / (2 * eps), rel=1e-4, abs=1e-7)
+
+
+def test_training_runs_saves_and_loads(tmp_path):
+    pol, hist = train(RLConfig(iterations=2, episodes_per_iter=24, seed=3), log=lambda *_: None)
+    assert len(hist) == 2 and all(0.0 <= h["success"] <= 1.0 for h in hist)
+    pol.save(tmp_path / "p.npz")
+    back = StepPolicy.load(tmp_path / "p.npz")
+    obs = np.linspace(-1, 1, OBS_DIM)
+    assert np.allclose(pol.mean(obs), back.mean(obs)) and np.allclose(pol.log_std, back.log_std)
+
+
+def test_paired_evaluation_of_a_zero_policy_changes_nothing():
+    zero = lambda obs: np.zeros(2)
+    r = paired_job_odds(zero, trials=10)
+    assert r["fixed"] == r["broken"] == 0 and r["p_value"] == 1.0
+    ev = evaluate(StepPolicy(seed=0), trials=5, attack=False)
+    assert set(ev["envelope"]) == {"analytic", "learned"}
+
+
+def test_observation_attack_stays_within_budget_and_zero_budget_changes_nothing():
+    from breakpoint.humanoid_rl import adversarial_stepper, noisy_stepper, observation_attack
+
+    pol = StepPolicy(seed=4)
+    obs = np.array([0.02, -0.01, 0.3, -0.2, 0.15, -0.05, 0.0, 1.0, 0.2, -0.1])
+    clean = pol.deterministic()(obs)
+    assert np.allclose(adversarial_stepper(pol, 0.0)(obs), clean) and np.allclose(noisy_stepper(pol, 0.0)(obs), clean)
+    for f in (adversarial_stepper(pol, 0.05), noisy_stepper(pol, 0.05)):
+        assert np.all(np.abs(f(obs)) <= 0.15 + 1e-12)  # still a bounded residual
+    r = observation_attack(pol, eps_list=(0.0, 0.05), directions=("front",), iters=4)
+    assert set(r["rows"][0]) == {"eps", "adversarial", "random"} and r["rows"][0]["adversarial"]["front"] > 0
+
+
+def test_scratch_policy_sets_the_whole_footstep_and_never_sees_the_analytic_one():
+    pol = StepPolicy(seed=6, mode="scratch")
+    obs = np.array([0.0, 0.0, 0.3, -0.4, 0.2, -0.3, 0.0, 1.0, 0.25, -0.35])
+    other = obs.copy()
+    other[8:10] = [-0.4, 0.1]  # a different analytic step must not change what the policy wants
+    want = 0.55 * np.clip(pol.mean(obs), -1, 1)
+    assert np.allclose(pol.mean(obs), pol.mean(other))
+    assert np.allclose(obs[8:10] + pol.deterministic()(obs), want)  # recover() adds the residual to the analytic step
+    assert np.allclose(other[8:10] + pol.deterministic()(other), want)

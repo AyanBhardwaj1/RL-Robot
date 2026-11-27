@@ -45,9 +45,9 @@
 .hum-jobs h2, .hum-how h2 { font-size: var(--step-lead); letter-spacing: -0.02em; }
 .hum-jobs p { max-width: 80ch; }
 .tablewrap { overflow-x: auto; }
-#jobs-table, #levers-table, #chunk-table { width: 100%; border-collapse: collapse; font-size: var(--step-small); }
-#jobs-table th, #jobs-table td, #levers-table th, #levers-table td, #chunk-table th, #chunk-table td { text-align: left; padding: 10px 12px 10px 0; border-bottom: 1px solid var(--char-3); vertical-align: top; }
-#jobs-table td.num, #levers-table td.num, #chunk-table td.num { font-weight: 800; font-size: var(--step-body); white-space: nowrap; }
+#jobs-table, #levers-table, #chunk-table, #rl-table, #rl-attack { width: 100%; border-collapse: collapse; font-size: var(--step-small); }
+#jobs-table th, #jobs-table td, #levers-table th, #levers-table td, #chunk-table th, #chunk-table td, #rl-table th, #rl-table td, #rl-attack th, #rl-attack td { text-align: left; padding: 10px 12px 10px 0; border-bottom: 1px solid var(--char-3); vertical-align: top; }
+#jobs-table td.num, #levers-table td.num, #chunk-table td.num, #rl-table td.num, #rl-attack td.num { font-weight: 800; font-size: var(--step-body); white-space: nowrap; }
 #jobs-table td.bad { color: #ffb08a; }
 .how-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(16px, 3vw, 40px); }
 .how-cols p { line-height: 1.55; }
@@ -100,3 +100,5 @@
 .chunk-bodies button[aria-pressed="true"] { background: var(--orange); color: var(--ink-on-orange); }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 #chunk-table td a, #levers-table td a { font-weight: 600; white-space: nowrap; }
+.hum-rl .tablewrap + .lever-note + .tablewrap { margin-top: 10px; }
+.ctrl-pick { margin-top: 6px; }

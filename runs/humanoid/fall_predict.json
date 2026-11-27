@@ -1,0 +1,71 @@
+{
+ "episodes": {
+  "train": 400,
+  "test": 200,
+  "test_falls": 81
+ },
+ "features": [
+  "cp_dx",
+  "cp_dy",
+  "cp_dist",
+  "com_dx",
+  "com_dy",
+  "cp_speed",
+  "steps",
+  "time"
+ ],
+ "weights": {
+  "cp_dx": -0.21297417357159032,
+  "cp_dy": 5.762940092084354,
+  "cp_dist": 6.753352209027981,
+  "com_dx": -11.119651364907565,
+  "com_dy": -6.87367293124527,
+  "cp_speed": 6.034501687236583,
+  "steps": 1.0476913105003924,
+  "time": -4.3145886596976055
+ },
+ "budgets": {
+  "1%": {
+   "rule": {
+    "threshold": 0.825,
+    "false_alarm_rate": 0.0,
+    "catch_rate": 0.8271604938271605,
+    "median_lead_ms": 356.00000000000045
+   },
+   "learned": {
+    "threshold": 0.9850526315789474,
+    "false_alarm_rate": 0.008403361344537815,
+    "catch_rate": 0.9135802469135802,
+    "median_lead_ms": 507.00000000000057
+   }
+  },
+  "5%": {
+   "rule": {
+    "threshold": 0.775,
+    "false_alarm_rate": 0.04201680672268908,
+    "catch_rate": 0.8271604938271605,
+    "median_lead_ms": 380.0000000000005
+   },
+   "learned": {
+    "threshold": 0.9751052631578948,
+    "false_alarm_rate": 0.01680672268907563,
+    "catch_rate": 0.9382716049382716,
+    "median_lead_ms": 539.0000000000005
+   }
+  },
+  "10%": {
+   "rule": {
+    "threshold": 0.7,
+    "false_alarm_rate": 0.09243697478991597,
+    "catch_rate": 0.8888888888888888,
+    "median_lead_ms": 428.00000000000074
+   },
+   "learned": {
+    "threshold": 0.9552105263157895,
+    "false_alarm_rate": 0.06722689075630252,
+    "catch_rate": 0.9506172839506173,
+    "median_lead_ms": 590.0000000000006
+   }
+  }
+ }
+}

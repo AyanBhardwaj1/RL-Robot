@@ -129,7 +129,7 @@ def _ticks(latency_s: float) -> int:
 
 
 def recover(impulse: float, direction_deg: float, robot: Humanoid = Humanoid(), cond: Conditions = Conditions(),
-            record: bool = False, horizon_s: float = 5.0) -> Recovery:
+            record: bool = False, horizon_s: float = 5.0, stepper=None) -> Recovery:
     """Simulate a CoM impulse (N·s) and the capture-point stepping controller.
 
     The robot starts in double support; the push lands on the CoM. The controller:
@@ -211,7 +211,8 @@ def recover(impulse: float, direction_deg: float, robot: Humanoid = Humanoid(), 
             # Attribute the cause honestly: a falling robot's foot always slips in the end. Only call it a
             # slip if the same shove would have been recovered on a floor with ample grip.
             if cond.friction < GRIPPY:
-                grippy = recover(impulse, direction_deg, robot, replace(cond, friction=GRIPPY), horizon_s=horizon_s)
+                grippy = recover(impulse, direction_deg, robot, replace(cond, friction=GRIPPY), horizon_s=horizon_s,
+                                 stepper=stepper)
                 if not grippy.recovered:  # the cause comes first; the event (steps, time) is this run's slip
                     rec.reason = f"{grippy.reason}: the foot slipped first, {t:.2f} s after the shove; ample grip would not have saved it"
             break
@@ -236,6 +237,12 @@ def recover(impulse: float, direction_deg: float, robot: Humanoid = Humanoid(), 
             # step where the (estimated) capture point will be at touchdown, given the CoP during the swing
             pred = p_swing + (est - p_swing) * math.exp(w * swing)
             step_vec = pred - stance
+            if stepper is not None:
+                # a learned residual on the analytic footstep; the physical limits below still apply
+                # (reach and lateral reach clip whatever the policy asks for: safety by projection)
+                obs = np.array([x[0] - stance[0], x[1] - stance[1], v[0], v[1], est[0] - stance[0], est[1] - stance[1],
+                                float(steps), 1.0 if double_support else 0.0, step_vec[0], step_vec[1]])
+                step_vec = step_vec + np.asarray(stepper(obs), dtype=float)[:2]
             reach = float(np.linalg.norm(step_vec))
             if reach > robot.max_step:
                 step_vec = step_vec * (robot.max_step / reach)

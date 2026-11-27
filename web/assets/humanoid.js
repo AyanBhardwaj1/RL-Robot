@@ -108,6 +108,11 @@
         }
         const e = Math.exp(w * swing);
         let dx = qx + (estX - qx) * e - sx, dy = qy + (estY - qy) * e - sy;
+        if (typeof robot.stepper === "function") {
+          // a learned residual on the analytic footstep (humanoid.py `stepper`); the limits below still clip it
+          const r = robot.stepper([x - sx, y - sy, vx, vy, estX - sx, estY - sy, steps, dbl ? 1 : 0, dx, dy]);
+          dx += r[0]; dy += r[1];
+        }
         const reach = norm(dx, dy);
         if (reach > robot.max_step) { dx *= robot.max_step / reach; dy *= robot.max_step / reach; }
         dy = clamp(dy, -robot.max_lateral_step, robot.max_lateral_step);

@@ -442,6 +442,37 @@ def cmd_chunking(a: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_humanoid_rl(a: argparse.Namespace) -> int:
+    from .humanoid_rl import RLConfig, StepPolicy, evaluate, save_eval, to_text, train
+
+    out = Path(a.out)
+    if a.policy:
+        policy, history = StepPolicy.load(a.policy), []
+    else:
+        print(f"Training a residual stepping policy: {a.iterations} iterations x {a.episodes} episodes "
+              "(asymmetric actor-critic PPO, job-profile domain randomisation, adaptive adversarial shoves)")
+        policy, history = train(RLConfig(iterations=a.iterations, episodes_per_iter=a.episodes, seed=a.seed))
+        policy.save(out / "stepper.npz")
+    ev = evaluate(policy, trials=a.trials)
+    print()
+    print(to_text(ev))
+    save_eval(ev, history, out / "evaluation.json")
+    print(f"\nwrote {out / 'evaluation.json'}" + ("" if a.policy else f" and {out / 'stepper.npz'}"))
+    return 0
+
+
+def cmd_fall_predict(a: argparse.Namespace) -> int:
+    from .fall_predict import compare, to_text
+
+    c = compare(episodes_per_job=a.episodes, seed=a.seed)
+    print(to_text(c))
+    if a.out:
+        Path(a.out).parent.mkdir(parents=True, exist_ok=True)
+        Path(a.out).write_text(json.dumps(c, indent=1))
+        print(f"\nwrote {a.out}")
+    return 0
+
+
 def cmd_hazards(a: argparse.Namespace) -> int:
     from .hazards import hazard_log, to_markdown
 
@@ -599,6 +630,21 @@ def main(argv: list[str] | None = None) -> int:
     ch.add_argument("--body", default="all", help="biped, wheeled, wheel-legged or all (default)")
     ch.add_argument("--out")
     ch.set_defaults(fn=cmd_chunking)
+
+    hr = sub.add_parser("humanoid-rl", help="train a learned residual stepping policy and audit it against the analytic one")
+    hr.add_argument("--iterations", type=int, default=100)
+    hr.add_argument("--episodes", type=int, default=128, help="episodes per PPO iteration")
+    hr.add_argument("--seed", type=int, default=0)
+    hr.add_argument("--trials", type=int, default=150, help="paired shifts per job in the audit")
+    hr.add_argument("--policy", help="audit an already trained stepper.npz instead of training")
+    hr.add_argument("--out", default="runs/humanoid/rl")
+    hr.set_defaults(fn=cmd_humanoid_rl)
+
+    fp = sub.add_parser("fall-predict", help="how early a fall can be predicted: learned vs capture-point rule")
+    fp.add_argument("--episodes", type=int, default=120, help="recorded recoveries per job")
+    fp.add_argument("--seed", type=int, default=0)
+    fp.add_argument("--out", default="runs/humanoid/fall_predict.json")
+    fp.set_defaults(fn=cmd_fall_predict)
 
     hz = sub.add_parser("hazards", help="hazard log with measured frequencies from the humanoid lab")
     hz.add_argument("--trials", type=int, default=150)

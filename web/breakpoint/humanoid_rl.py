@@ -1,0 +1,399 @@
+"""Reinforcement learning for humanoid push recovery: a learned residual on capture-point stepping.
+
+The analytic controller in ``humanoid.py`` decides where to step from the capture point. A learned policy
+here adds a correction (dx, dy) to that footstep at every step decision. The design follows current
+practice in learned humanoid balance:
+
+* **Residual on an analytic controller.** Learning starts from the capture-point footstep and only learns
+  the correction (Missura and Behnke 2014 found an analytic initialisation helps learned foot placement;
+  Egle et al. 2024 use RL to adapt a model-based step planner). The physical limits (leg reach, lateral
+  reach) still clip whatever the policy asks for, so it cannot command an impossible step.
+* **Asymmetric actor-critic.** The actor sees what a robot can measure (centre-of-mass state, the
+  estimated capture point, the analytic step). The critic also sees privileged simulation facts it would
+  not have on hardware: payload, floor friction, control lag, actuator strength, slope and the shove
+  itself (the recipe of recent sim-to-real humanoid work, e.g. arXiv:2603.08619, arXiv:2509.12858).
+* **Domain randomisation from the job profiles**: every episode draws its conditions from a random job.
+* **Adaptive, adversarial curriculum.** Shoves are scaled to the analytic controller's breaking point in
+  that direction and the scale follows a moving average of success, so the task stays near the edge of
+  what the policy can do (arXiv:2404.14405, arXiv:2510.13358). A simple adversary concentrates shoves on
+  the directions the policy currently handles worst.
+
+Training is PPO with a clipped surrogate, written in numpy on the same MLP/Adam as the quadruped lab. The
+result is judged by Breakpoint itself: push envelopes and paired job odds against the analytic controller,
+on the same sampled shifts, with a sign test.
+"""
+
+from __future__ import annotations
+
+import itertools
+import json
+import math
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import numpy as np
+
+from .design import sign_test_p
+from .humanoid import DIRECTIONS, JOBS, Conditions, Humanoid, _bisect, breaking_point, job_rng, recover
+from .nn import MLP, Adam, RunningNorm, clip_grads
+
+OBS_DIM = 10  # CoM rel. stance (2), CoM velocity (2), est. capture point rel. stance (2), steps, double support, analytic step (2)
+PRIV_DIM = 8  # payload, friction, latency, strength, slope, impulse, cos/sin of the shove direction
+ACT_DIM = 2
+MAX_RESIDUAL = 0.15  # m: the largest correction the policy may add to the analytic footstep
+MAX_STEP_ABS = 0.55  # m: in "scratch" mode the policy outputs the whole footstep, up to leg reach
+LOG2PI = math.log(2 * math.pi)
+DIR_BINS = 8
+
+
+def privileged(cond: Conditions, impulse: float, direction_deg: float) -> np.ndarray:
+    a = math.radians(direction_deg)
+    return np.array([cond.payload_kg / 25.0, cond.friction, cond.latency_s * 4.0, cond.actuator_strength,
+                     cond.floor_slope_deg / 5.0, impulse / 100.0, math.cos(a), math.sin(a)])
+
+
+@dataclass
+class StepPolicy:
+    """Gaussian residual footstep policy (actor) and a privileged value function (critic)."""
+
+    seed: int = 0
+    hidden: int = 64
+    mode: str = "residual"  # "residual": correct the analytic footstep; "scratch": choose the footstep with no analytic help
+    actor: MLP = field(init=False)
+    critic: MLP = field(init=False)
+    log_std: np.ndarray = field(init=False)
+    obs_norm: RunningNorm = field(init=False)
+    crit_norm: RunningNorm = field(init=False)
+
+    def __post_init__(self) -> None:
+        rng = np.random.default_rng(self.seed)
+        self.actor = MLP([OBS_DIM, self.hidden, self.hidden, ACT_DIM], rng, out_scale=0.01)  # starts at "no correction"
+        self.critic = MLP([OBS_DIM + PRIV_DIM, self.hidden, self.hidden, 1], rng, out_scale=1.0)
+        self.log_std = np.full(ACT_DIM, -0.7)
+        self.obs_norm = RunningNorm(OBS_DIM)
+        self.crit_norm = RunningNorm(OBS_DIM + PRIV_DIM)
+
+    def features(self, obs: np.ndarray) -> np.ndarray:
+        """What the actor sees. From scratch, it does not get the analytic footstep (obs[8:10])."""
+        if self.mode == "scratch":
+            obs = obs.copy()
+            obs[8:10] = 0.0
+        return obs
+
+    def mean(self, obs: np.ndarray) -> np.ndarray:
+        return self.actor(self.obs_norm(self.features(obs)[None]))[0]
+
+    def residual(self, a: np.ndarray, obs: np.ndarray) -> np.ndarray:
+        """The correction handed to ``recover`` (which adds it to the analytic step)."""
+        if self.mode == "scratch":  # the whole footstep: cancel the analytic one
+            return MAX_STEP_ABS * np.clip(a, -1.0, 1.0) - obs[8:10]
+        return MAX_RESIDUAL * np.clip(a, -1.0, 1.0)
+
+    def deterministic(self):
+        """A stepper for ``humanoid.recover``: the mean action, scaled to metres."""
+        return lambda obs: self.residual(self.mean(obs), obs)
+
+    def to_json(self) -> dict:
+        """The actor alone (what a robot would run), for the browser lab: site/assets/policy.js."""
+        return {"W": [w.tolist() for w in self.actor.W], "b": [b.tolist() for b in self.actor.b],
+                "obs_mean": self.obs_norm.mean.tolist(), "obs_var": self.obs_norm.var.tolist(), "mode": self.mode,
+                "max_residual": MAX_STEP_ABS if self.mode == "scratch" else MAX_RESIDUAL}
+
+    def save(self, path: str | Path) -> None:
+        d = {f"actor_{k}": v for k, v in self.actor.state().items()}
+        d.update({f"critic_{k}": v for k, v in self.critic.state().items()})
+        d.update(log_std=self.log_std, obs_mean=self.obs_norm.mean, obs_var=self.obs_norm.var,
+                 obs_count=np.array([self.obs_norm.count]), crit_mean=self.crit_norm.mean, crit_var=self.crit_norm.var,
+                 crit_count=np.array([self.crit_norm.count]), hidden=np.array([self.hidden]), mode=np.array([self.mode]))
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
+        np.savez(path, **d)
+
+    @classmethod
+    def load(cls, path: str | Path) -> StepPolicy:
+        d = np.load(path)
+        p = cls(hidden=int(d["hidden"][0]), mode=str(d["mode"][0]) if "mode" in d.files else "residual")
+        p.actor.load({k[6:]: d[k] for k in d.files if k.startswith("actor_")})
+        p.critic.load({k[7:]: d[k] for k in d.files if k.startswith("critic_")})
+        p.log_std = d["log_std"]
+        p.obs_norm.mean, p.obs_norm.var, p.obs_norm.count = d["obs_mean"], d["obs_var"], float(d["obs_count"][0])
+        p.crit_norm.mean, p.crit_norm.var, p.crit_norm.count = d["crit_mean"], d["crit_var"], float(d["crit_count"][0])
+        return p
+
+
+@dataclass(frozen=True)
+class RLConfig:
+    iterations: int = 30
+    episodes_per_iter: int = 96
+    epochs: int = 6
+    minibatch: int = 128
+    clip: float = 0.2
+    lr: float = 3e-4
+    ent_coef: float = 0.001
+    vf_coef: float = 0.5
+    max_grad_norm: float = 1.0
+    step_cost: float = 0.05  # per step taken: prefer fewer, calmer steps
+    residual_cost: float = 0.05  # per unit of normalised correction: stay near the analytic step unless it pays
+    seed: int = 0
+    mode: str = "residual"
+    start_scale: float = 1.0  # first shove size relative to the analytic breaking point
+    min_scale: float = 0.7
+    init_log_std: float = -0.7  # exploration noise at the start, in normalised action units (x MAX_RESIDUAL metres)
+
+
+class Curriculum:
+    """Adaptive shove scale (EMA of success) and an adversary over shove directions."""
+
+    def __init__(self, envelope: dict[str, float], rng: np.random.Generator, start: float = 1.0, floor: float = 0.7):
+        self.env = envelope
+        self.rng = rng
+        self.scale = start  # shove size relative to the analytic controller's breaking point in that direction
+        self.floor = floor
+        self.ema = 0.5
+        self.dir_fail = np.full(DIR_BINS, 0.5)  # EMA of failure per direction bin
+
+    def sample(self) -> tuple[float, float]:
+        w = np.exp(3.0 * self.dir_fail)
+        w = 0.7 * w / w.sum() + 0.3 / DIR_BINS  # the adversary prefers hard directions, but keeps exploring
+        b = int(self.rng.choice(DIR_BINS, p=w))
+        deg = -180.0 + (b + self.rng.random()) * 360.0 / DIR_BINS
+        ref = _envelope_at(self.env, deg)
+        return float(ref * self.scale * self.rng.uniform(0.75, 1.1)), deg
+
+    def update(self, deg: float, success: bool) -> None:
+        b = int(((deg + 180.0) % 360.0) // (360.0 / DIR_BINS))
+        self.dir_fail[b] = 0.9 * self.dir_fail[b] + 0.1 * (0.0 if success else 1.0)
+        self.ema = 0.95 * self.ema + 0.05 * float(success)
+        if self.ema > 0.65:
+            self.scale = min(1.6, self.scale * 1.01)
+        elif self.ema < 0.45:
+            self.scale = max(self.floor, self.scale * 0.99)
+
+
+def _envelope_at(env: dict[str, float], deg: float) -> float:
+    """Linear interpolation of the 8-direction envelope at an arbitrary direction."""
+    pts = sorted((DIRECTIONS[k], v) for k, v in env.items())
+    pts = [(pts[-1][0] - 360.0, pts[-1][1]), *pts, (pts[0][0] + 360.0, pts[0][1])]
+    for (a0, v0), (a1, v1) in itertools.pairwise(pts):
+        if a0 <= deg <= a1:
+            return v0 + (v1 - v0) * (deg - a0) / (a1 - a0)
+    return pts[1][1]
+
+
+def _episode(policy: StepPolicy, rng: np.random.Generator, cur: Curriculum, cfg: RLConfig, robot: Humanoid) -> tuple:
+    job = list(JOBS.values())[int(rng.integers(len(JOBS)))]
+    cond, _, _ = job.sample(rng)
+    cond = Conditions(payload_kg=cond.payload_kg, friction=cond.friction, latency_s=cond.latency_s,
+                      actuator_strength=cond.actuator_strength, floor_slope_deg=cond.floor_slope_deg)  # curbs: not a stepping problem
+    impulse, deg = cur.sample()
+    priv = privileged(cond, impulse, deg)
+    obs_l, act_l, logp_l = [], [], []
+
+    def stepper(obs: np.ndarray) -> np.ndarray:
+        mu = policy.mean(obs)
+        std = np.exp(policy.log_std)
+        a = mu + std * rng.standard_normal(ACT_DIM)
+        obs_l.append(policy.features(obs))
+        act_l.append(a)
+        logp_l.append(float(-0.5 * np.sum(((a - mu) / std) ** 2 + 2 * policy.log_std + LOG2PI)))
+        return policy.residual(a, obs)
+
+    r = recover(impulse, deg, robot, cond, stepper=stepper)
+    cur.update(deg, r.recovered)
+    if not obs_l:
+        return [], r.recovered
+    final = (1.0 if r.recovered else -1.0) - cfg.step_cost * len(obs_l)
+    out = []
+    for i, (o, a, lp) in enumerate(zip(obs_l, act_l, logp_l)):
+        shaped = -cfg.residual_cost * float(np.mean(np.clip(a, -1, 1) ** 2))
+        ret = final + shaped  # undiscounted: the episode is at most a few decisions long
+        out.append((o, np.concatenate([o, priv]), a, lp, ret, i == len(obs_l) - 1))
+    return out, r.recovered
+
+
+def actor_loss_and_grads(policy: StepPolicy, on: np.ndarray, act: np.ndarray, old_lp: np.ndarray, adv: np.ndarray,
+                         cfg: RLConfig) -> tuple[float, list[np.ndarray], np.ndarray]:
+    """PPO clipped-surrogate loss (with entropy bonus) and its gradients w.r.t. actor params and log_std."""
+    mu, acts = policy.actor.forward(on)
+    std = np.exp(policy.log_std)
+    z = (act - mu) / std
+    lp = -0.5 * np.sum(z ** 2 + 2 * policy.log_std + LOG2PI, axis=1)
+    ratio = np.exp(lp - old_lp)
+    unclipped = ratio * adv
+    clipped = np.clip(ratio, 1 - cfg.clip, 1 + cfg.clip) * adv
+    loss = -float(np.mean(np.minimum(unclipped, clipped))) - cfg.ent_coef * float(np.sum(policy.log_std))
+    use = (unclipped <= clipped).astype(float)  # gradient flows where the unclipped term is the min
+    dlp = -(use * ratio * adv) / len(adv)  # d(loss)/d logp
+    g_mu = dlp[:, None] * z / std  # d logp / d mu = z / std
+    g_logstd = np.sum(dlp[:, None] * (z ** 2 - 1), axis=0) - cfg.ent_coef  # d logp / d log_std = z^2 - 1
+    return loss, policy.actor.backward(acts, g_mu), g_logstd
+
+
+def train(cfg: RLConfig = RLConfig(), robot: Humanoid = Humanoid(), log=print, policy: StepPolicy | None = None) -> tuple:
+    rng = np.random.default_rng(cfg.seed)
+    if policy is None:
+        policy = StepPolicy(seed=cfg.seed, mode=cfg.mode)
+        policy.log_std[:] = cfg.init_log_std
+    env = {k: breaking_point(DIRECTIONS[k], robot, iters=9) for k in DIRECTIONS}
+    cur = Curriculum(env, rng, start=cfg.start_scale, floor=cfg.min_scale)
+    params = [*policy.actor.params(), *policy.critic.params()]
+    opt = Adam(params, lr=cfg.lr)
+    opt_std = Adam([policy.log_std], lr=cfg.lr)
+    history = []
+    t0 = time.time()
+    for it in range(cfg.iterations):
+        batch, succ = [], []
+        for _ in range(cfg.episodes_per_iter):
+            tr, ok = _episode(policy, rng, cur, cfg, robot)
+            batch += tr
+            succ.append(ok)
+        if not batch:
+            continue
+        obs = np.array([b[0] for b in batch])
+        cobs = np.array([b[1] for b in batch])
+        act = np.array([b[2] for b in batch])
+        old_lp = np.array([b[3] for b in batch])
+        ret = np.array([b[4] for b in batch])
+        policy.obs_norm.update(obs)
+        policy.crit_norm.update(cobs)
+        on, cn = policy.obs_norm(obs), policy.crit_norm(cobs)
+        adv = ret - policy.critic(cn)[:, 0]
+        adv = (adv - adv.mean()) / (adv.std() + 1e-8)
+        n = len(batch)
+        for _ in range(cfg.epochs):
+            for idx in np.array_split(rng.permutation(n), max(1, n // cfg.minibatch)):
+                _, g_actor, g_logstd = actor_loss_and_grads(policy, on[idx], act[idx], old_lp[idx], adv[idx], cfg)
+                v, cacts = policy.critic.forward(cn[idx])
+                g_v = cfg.vf_coef * 2 * (v[:, 0] - ret[idx])[:, None] / len(idx)
+                grads = [*g_actor, *policy.critic.backward(cacts, g_v)]
+                opt.step(clip_grads(grads, cfg.max_grad_norm))
+                opt_std.step([g_logstd])
+                np.clip(policy.log_std, -2.5, 0.0, out=policy.log_std)  # in place: Adam holds this array
+        rate = float(np.mean(succ))
+        history.append({"iteration": it + 1, "success": round(rate, 3), "shove_scale": round(cur.scale, 3),
+                        "decisions": n, "std": [round(float(x), 3) for x in np.exp(policy.log_std)]})
+        log(f"  iter {it + 1:>3}  success {rate:5.1%}  shove scale {cur.scale:4.2f}  decisions {n:4d}  "
+            f"std {np.exp(policy.log_std).round(2)}  ({time.time() - t0:.0f} s)")
+    return policy, history
+
+
+def envelope_with(stepper, robot: Humanoid = Humanoid(), cond: Conditions = Conditions(), iters: int = 12) -> dict:
+    return {k: _bisect(lambda j, d=d: recover(j, d, robot, cond, stepper=stepper).recovered, 200.0, iters)
+            for k, d in DIRECTIONS.items()}
+
+
+def paired_job_odds(stepper, trials: int = 150, seed: int = 0, robot: Humanoid = Humanoid()) -> dict:
+    """Analytic vs learned on the same sampled shifts per job: fixed / broken shifts and a sign test."""
+    out, fixed_all, broken_all = {}, 0, 0
+    for job, prof in JOBS.items():
+        rng = job_rng(job, seed)
+        base_ok, new_ok = [], []
+        for _ in range(trials):
+            cond, imp, ang = prof.sample(rng)
+            base_ok.append(recover(imp, ang, robot, cond).recovered)
+            new_ok.append(recover(imp, ang, robot, cond, stepper=stepper).recovered)
+        b, nw = np.array(base_ok), np.array(new_ok)
+        fixed, broken = int(np.sum(~b & nw)), int(np.sum(b & ~nw))
+        fixed_all += fixed
+        broken_all += broken
+        out[job] = {"analytic_failure_rate": round(float(np.mean(~b)), 4), "learned_failure_rate": round(float(np.mean(~nw)), 4),
+                    "fixed": fixed, "broken": broken}
+    return {"trials_per_job": trials, "jobs": out, "fixed": fixed_all, "broken": broken_all,
+            "p_value": round(sign_test_p(fixed_all, broken_all), 4)}
+
+
+def evaluate(policy: StepPolicy, trials: int = 150, robot: Humanoid = Humanoid(), attack: bool = True) -> dict:
+    stepper = policy.deterministic()
+    out = {"envelope": {"analytic": {k: breaking_point(d, robot) for k, d in DIRECTIONS.items()},
+                        "learned": envelope_with(stepper, robot)},
+           "jobs": paired_job_odds(stepper, trials=trials, robot=robot)}
+    if attack:
+        out["attack"] = observation_attack(policy, robot=robot)
+    return out
+
+
+def to_text(ev: dict) -> str:
+    a, l_ = ev["envelope"]["analytic"], ev["envelope"]["learned"]
+    lines = ["Learned residual stepping vs the analytic capture-point controller", "",
+             "  push envelope (N·s)   " + "  ".join(f"{k:>11s}" for k in a),
+             "  analytic              " + "  ".join(f"{v:>11.0f}" for v in a.values()),
+             "  learned               " + "  ".join(f"{v:>11.0f}" for v in l_.values()), ""]
+    j = ev["jobs"]
+    lines.append(f"  jobs ({j['trials_per_job']} paired shifts each): fixed {j['fixed']}, broken {j['broken']}, "
+                 f"sign test p = {j['p_value']}")
+    for name, r in j["jobs"].items():
+        lines.append(f"    {name:30s} analytic {r['analytic_failure_rate']:6.1%}  learned {r['learned_failure_rate']:6.1%}  "
+                     f"(+{r['fixed']} / -{r['broken']})")
+    if "attack" in ev:
+        at = ev["attack"]
+        lines += ["", (f"  observation errors (front / side N·s; the analytic controller holds {at['analytic']['front']:.0f} / "
+                       f"{at['analytic']['left']:.0f} whatever the error)")]
+        for r in at["rows"]:
+            lines.append(f"    ±{r['eps']:.2f}   random {r['random']['front']:5.0f} / {r['random']['left']:3.0f}   "
+                         f"adversarial {r['adversarial']['front']:5.0f} / {r['adversarial']['left']:3.0f}")
+    return "\n".join(lines)
+
+
+def save_eval(ev: dict, history: list, path: str | Path) -> None:
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    Path(path).write_text(json.dumps({"evaluation": ev, "training": history}, indent=1))
+
+
+# ---------------------------------------------------------------------------------------------------------
+# Adversarial observations. Learned legged controllers can be knocked over by small, well-chosen errors in
+# what they observe, even on flat ground (Shi et al., RSS 2024, arXiv:2405.12424). Breakpoint asks the same
+# question of the learned stepper: an attacker may shift each measured quantity by at most `eps` (in the
+# observation's own units: metres, m/s) and does so in the direction that most shortens the step the policy
+# takes (a fast-gradient-sign attack, with the gradient taken by finite differences). The analytic
+# controller does not read this observation, so the comparison isolates what the learned part adds.
+
+ATTACKABLE = slice(0, 6)  # CoM position, velocity and the estimated capture point; not counters or the analytic step
+
+
+def adversarial_stepper(policy: StepPolicy, eps: float, h: float = 1e-4):
+    """The learned stepper, but fed observations perturbed (within ±eps) to shrink its step."""
+
+    def stepper(obs: np.ndarray) -> np.ndarray:
+        step_dir = obs[8:10] / (np.linalg.norm(obs[8:10]) + 1e-9)  # the analytic step direction
+
+        def along(o: np.ndarray) -> float:  # how far the final step reaches along that direction
+            return float((o[8:10] + policy.residual(policy.mean(o), o)) @ step_dir)
+
+        grad = np.zeros_like(obs)
+        for i in range(ATTACKABLE.start, ATTACKABLE.stop):
+            e = np.zeros_like(obs)
+            e[i] = h
+            grad[i] = (along(obs + e) - along(obs - e)) / (2 * h)
+        attacked = obs.copy()
+        attacked[ATTACKABLE] -= eps * np.sign(grad[ATTACKABLE])  # shorten the step
+        return policy.residual(policy.mean(attacked), obs)
+
+    return stepper
+
+
+def noisy_stepper(policy: StepPolicy, eps: float, seed: int = 0):
+    """The same budget spent as uniform random sensor noise, for comparison."""
+    rng = np.random.default_rng(seed)
+
+    def stepper(obs: np.ndarray) -> np.ndarray:
+        o = obs.copy()
+        o[ATTACKABLE] += rng.uniform(-eps, eps, size=6)
+        return policy.residual(policy.mean(o), obs)
+
+    return stepper
+
+
+def observation_attack(policy: StepPolicy, eps_list=(0.0, 0.02, 0.05, 0.1), directions=("front", "left", "front-left"),
+                       robot: Humanoid = Humanoid(), iters: int = 10) -> dict:
+    """Breaking points under adversarial vs random observation errors of growing size."""
+    rows = []
+    for eps in eps_list:
+        adv = adversarial_stepper(policy, eps) if eps else policy.deterministic()
+        rnd = noisy_stepper(policy, eps) if eps else policy.deterministic()
+        rows.append({"eps": eps,
+                     "adversarial": {d: _bisect(lambda j, d=d, s=adv: recover(j, DIRECTIONS[d], robot, stepper=s).recovered, 200.0, iters)
+                                     for d in directions},
+                     "random": {d: _bisect(lambda j, d=d, s=rnd: recover(j, DIRECTIONS[d], robot, stepper=s).recovered, 200.0, iters)
+                                for d in directions}})
+    analytic = {d: breaking_point(DIRECTIONS[d], robot, iters=iters) for d in directions}
+    return {"analytic": analytic, "rows": rows}

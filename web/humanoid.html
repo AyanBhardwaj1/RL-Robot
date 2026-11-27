@@ -32,7 +32,7 @@
   </section>
 
   <nav class="hum-index" aria-label="On this page">
-    <a href="#lab">Lab</a><a href="#cap-title">Capturability map</a><a href="#jobs-title">Legs or wheels</a><a href="#levers-title">Spec changes</a><a href="#chunk-title">Action chunks</a><a href="#eps-title">Demonstrations</a><a href="#how-h">How it works</a>
+    <a href="#lab">Lab</a><a href="#cap-title">Capturability map</a><a href="#jobs-title">Legs or wheels</a><a href="#levers-title">Spec changes</a><a href="#rl-title">Learned policy</a><a href="#chunk-title">Action chunks</a><a href="#eps-title">Demonstrations</a><a href="#how-h">How it works</a>
   </nav>
 
   <div class="hum-grid" id="lab">
@@ -42,6 +42,11 @@
         <label><input type="radio" name="body" value="biped" checked> Walking biped</label>
         <label><input type="radio" name="body" value="wheeled"> Wheeled base</label>
         <label><input type="radio" name="body" value="wheel-legged"> Wheel-legged</label>
+      </fieldset>
+      <fieldset class="seg ctrl-pick">
+        <legend class="block-title">Biped controller</legend>
+        <label><input type="radio" name="ctrl" value="analytic" checked> Capture point</label>
+        <label><input type="radio" name="ctrl" value="learned" disabled> Learned (RL)</label>
       </fieldset>
       <div class="slider"><label for="imp">Shove <output id="imp-out">40 N·s</output></label>
         <input id="imp" name="imp" type="range" min="0" max="200" step="1" value="40" autocomplete="off"></div>
@@ -123,6 +128,15 @@
     <p class="lever-note" id="levers-note"></p>
   </section>
 
+  <section class="hum-jobs hum-rl" aria-labelledby="rl-title">
+    <h2 id="rl-title">A learned stepping policy, audited</h2>
+    <p>A small network learns a correction to the capture-point footstep by reinforcement learning (PPO in numpy). The actor sees only what a robot can measure; the critic also sees the payload, friction, lag and the shove (an asymmetric actor-critic). Conditions come from the job profiles, and shoves follow an adaptive, adversarial curriculum that keeps them at the edge of what the policy can survive. Then Breakpoint audits it like any other controller: same sampled shifts as the analytic controller, paired. Switch “Biped controller” to Learned above to try it. (<code>python -m breakpoint humanoid-rl</code>)</p>
+    <div class="tablewrap"><table id="rl-table"><thead><tr><th scope="col">Push envelope (N·s)</th><th scope="col">Front</th><th scope="col">Front-left</th><th scope="col">Left</th><th scope="col">Rear</th></tr></thead><tbody></tbody></table></div>
+    <p class="lever-note" id="rl-note"></p>
+    <div class="tablewrap"><table id="rl-attack"><thead><tr><th scope="col">Observation error per input</th><th scope="col">Random noise: front / side</th><th scope="col">Adversarial: front / side</th></tr></thead><tbody></tbody></table></div>
+    <p class="lever-note" id="rl-attack-note"></p>
+  </section>
+
   <section class="hum-jobs hum-chunking" aria-labelledby="chunk-title">
     <h2 id="chunk-title">What an AI policy’s action chunks cost</h2>
     <p>Vision-language-action and diffusion policies often run a chunk of actions open-loop, so a shove that lands mid-chunk waits for the next one. Real-time chunking generates the next chunk while the current one runs (Black, Galliker and Levine, NeurIPS 2025). Read this as the cost of the delay to the first reaction <em>if the chunked policy closes the balance loop itself</em>; real stacks usually keep a fast balance controller underneath. (<code>python -m breakpoint chunking</code>; the “Action chunk” slider above shows it live.)</p>
@@ -152,6 +166,7 @@
 </main>
 
 <script src="/assets/humanoid.js" defer></script>
+<script src="/assets/policy.js" defer></script>
 <script src="/assets/humanoid-page.js" defer></script>
 <script src="/assets/episodes.js" defer></script>
 <script src="/assets/episodes-page.js" defer></script>

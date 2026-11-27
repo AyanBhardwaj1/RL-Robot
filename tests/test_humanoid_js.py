@@ -101,3 +101,48 @@ def test_js_episode_filter_matches_python():
     out = subprocess.run([node, "-e", script], capture_output=True, text=True, timeout=60, check=True).stdout.splitlines()
     assert json.loads(out[0]) == [[v["tag"], v["reasons"]] for v in filter_episodes(eps)["verdicts"]]
     assert "record 1" in json.loads(out[1]) and "impulse_ns" in json.loads(out[1])
+
+
+def test_js_learned_stepper_matches_python():
+    import numpy as np
+
+    from breakpoint.humanoid_rl import StepPolicy
+
+    pol = StepPolicy(seed=5, hidden=16)
+    rng = np.random.default_rng(0)
+    pol.obs_norm.update(rng.standard_normal((50, 10)))
+    pol.actor.W[-1] *= 50  # make the outputs large enough that clipping is exercised too
+    obs = rng.standard_normal((6, 10)).tolist()
+    pjs = Path(__file__).resolve().parent.parent / "site" / "assets" / "policy.js"
+    node = shutil.which("node")
+    if node is None:
+        pytest.fail("node is required to check the browser port")
+    script = (f"const P = require({json.dumps(str(pjs))}); const s = P.makeStepper({json.dumps(pol.to_json())});"
+              f" console.log(JSON.stringify({json.dumps(obs)}.map(s)));")
+    js = json.loads(subprocess.run([node, "-e", script], capture_output=True, text=True, timeout=30, check=True).stdout)
+    py = [pol.deterministic()(np.array(o)).tolist() for o in obs]
+    assert np.allclose(js, py, atol=1e-12)
+    # and a whole recovery with the learned stepper agrees between the two ports
+    stepper_js = f"P.makeStepper({json.dumps(pol.to_json())})"
+    expr = (f"const H = require({json.dumps(str(JS))}); const P = require({json.dumps(str(pjs))});"
+            f" const r = H.recover({{kind: 'biped', stepper: {stepper_js}}}, 45, -90, {{}}, false);"
+            " console.log(JSON.stringify([r.recovered, r.steps, r.time_s]));")
+    got = json.loads(subprocess.run([node, "-e", expr], capture_output=True, text=True, timeout=30, check=True).stdout)
+    py_r = recover(45, -90, cond=Conditions(), stepper=pol.deterministic())
+    assert got[0] == py_r.recovered and got[1] == py_r.steps and abs(got[2] - py_r.time_s) < 0.003
+
+
+def test_js_scratch_stepper_matches_python():
+    import numpy as np
+
+    from breakpoint.humanoid_rl import StepPolicy
+
+    pol = StepPolicy(seed=7, hidden=16, mode="scratch")
+    pol.actor.W[-1] *= 40
+    obs = np.random.default_rng(1).standard_normal((5, 10)).tolist()
+    pjs = Path(__file__).resolve().parent.parent / "site" / "assets" / "policy.js"
+    script = (f"const P = require({json.dumps(str(pjs))}); const s = P.makeStepper({json.dumps(pol.to_json())});"
+              f" console.log(JSON.stringify({json.dumps(obs)}.map(s)));")
+    js = json.loads(subprocess.run([shutil.which("node"), "-e", script], capture_output=True, text=True, timeout=30,
+                                   check=True).stdout)
+    assert np.allclose(js, [pol.deterministic()(np.array(o)).tolist() for o in obs], atol=1e-12)
