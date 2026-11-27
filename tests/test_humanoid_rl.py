@@ -213,15 +213,24 @@ def test_fine_tuning_can_keep_the_input_normalisation_fixed():
 
 
 def test_estimate_errors_hit_every_controller_alike_when_the_policy_adds_nothing():
-    from breakpoint.humanoid import DIRECTIONS, breaking_point, recover
+    from breakpoint.humanoid import DIRECTIONS, breaking_point
     from breakpoint.humanoid_rl import StepPolicy, estimate_attack
 
     pol = StepPolicy(seed=0)
     for layer in pol.actor.W:
         layer[:] = 0.0
-    r = estimate_attack(pol, fractions=(0.1,), noise=(0.02,), directions=("front",), iters=6)
-    for row in r["rows"]:
+    r = estimate_attack(pol, fractions=(0.1,), noise=(0.02,), directions=("front",), draws=2)
+    for row in [*r["rows"], r["clean"]]:
         assert row["analytic"] == row["learned"] == row["shielded"]
-    assert r["rows"][0]["analytic"]["front"] < breaking_point(DIRECTIONS["front"])  # underestimating costs
+    # first fall on the grid: just above the bisected breaking point when nothing is corrupted
+    assert 0 < r["clean"]["analytic"]["front"] - breaking_point(DIRECTIONS["front"]) <= 4
+    assert r["rows"][0]["analytic"]["front"] <= r["clean"]["analytic"]["front"]  # underestimating costs
+
+
+def test_first_fall_finds_a_hole_bisection_would_skip():
+    from breakpoint.humanoid_rl import first_fall
+
+    survives = lambda j: not (30 <= j < 40)
+    assert first_fall(survives, grid=range(2, 202, 4)) == 30
     # and a zero error is no error
     assert recover(50, 180, estimate_error=lambda d: np.zeros(2)).steps == recover(50, 180).steps

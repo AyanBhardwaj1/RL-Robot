@@ -405,7 +405,9 @@ def to_text(ev: dict) -> str:
                 cell = " | ".join(f"{r[k]['front']:4.0f} / {r[k]['left']:3.0f}" for k in ("analytic", "learned", "shielded"))
                 lines.append(f"    {axis:11s} {r['value']:5.1f}{' ' if r['in_training_range'] else '*'}  {cell}")
     if "estimate" in ev:
-        lines += ["", "  errors in the shared state estimate (front / diagonal / side N·s): analytic | learned | shielded"]
+        lines += ["", "  errors in the state estimate, first fall (front / diagonal / side N·s): analytic | learned | shielded"]
+        if "clean" in ev["estimate"]:
+            lines.append(f"    {'none':18s} " + " | ".join(fdl(ev["estimate"]["clean"][k]) for k in ("analytic", "learned", "shielded")))
         for r in ev["estimate"]["rows"]:
             what = f"underestimate {r['size']:.0%}" if r["kind"] == "underestimate" else f"noise ±{r['size'] * 100:.0f} cm"
             lines.append(f"    {what:18s} " + " | ".join(fdl(r[k]) for k in ("analytic", "learned", "shielded")))
@@ -581,30 +583,55 @@ def footstep_basin(direction: str, fraction: float, robot: Humanoid = Humanoid()
 
 
 # ---------------------------------------------------------------------------------------------------------
-# A fair head-to-head: corrupt the state estimate itself (the capture point the robot believes in), which the
-# analytic controller, the learned stepper and the shield's reference all read. Two kinds of error:
+# Corrupt the state estimate itself (the capture point the robot believes in), which the analytic controller,
+# the learned stepper's capture-point input and the shield's reference all read. Two kinds of error:
 #   * "underestimate": the estimator reports the capture point a fraction k closer to the support foot than
-#     it is (it underestimates how far the robot is falling), so every controller under-steps; zero at rest;
-#   * "noise": uniform random error of +-eps metres on each axis, fresh every 2 ms tick.
+#     it is (it underestimates how far the robot is falling); for the analytic ankle controller this is a CoP
+#     gain of 1-k on the capture point, which is unstable on its own, so it measures a design choice too;
+#   * "noise": uniform random error of +-eps metres on each axis, fresh every 2 ms tick, over several draws.
+# Not a level playing field: the learned stepper also reads the true current centre-of-mass position and
+# velocity (obs[0:4]), which this error does not touch. Under these errors surviving a shove does not imply
+# surviving every smaller one, so instead of a bisected "breaking point" each cell is the smallest shove on a
+# grid that topples the robot (the first fall), with an 8 s horizon; for noise, the median over draws.
+
+EST_GRID = tuple(range(2, 202, 4))  # N·s
+
+
+def first_fall(ok, grid=EST_GRID) -> float:
+    """Smallest shove on the grid that is not recovered (the grid's end + 4 if every shove is)."""
+    for j in grid:
+        if not ok(float(j)):
+            return float(j)
+    return float(grid[-1] + 4)
+
 
 def estimate_attack(policy: StepPolicy, fractions=(0.1, 0.2), noise=(0.02, 0.05),
-                    directions=("front", "front-left", "left"), robot: Humanoid = Humanoid(), iters: int = 10,
-                    tol: float = SHIELD_TOL, seed: int = 0) -> dict:
+                    directions=("front", "front-left", "left"), robot: Humanoid = Humanoid(),
+                    tol: float = SHIELD_TOL, draws: int = 5, horizon_s: float = 8.0) -> dict:
     det = policy.deterministic()
     ctrl = {"analytic": {}, "learned": {"stepper": det}, "shielded": {"stepper": shielded(det, tol, robot=robot)}}
 
-    def envelope(make_err, kw):
+    def falls(make_err, kw):
         def ok(j, d):
-            return recover(j, DIRECTIONS[d], robot, explain_slip=False, estimate_error=make_err(), **kw).recovered
-        return {d: _bisect(lambda j, d=d: ok(j, d), 200.0, iters) for d in directions}
+            return recover(j, DIRECTIONS[d], robot, explain_slip=False, estimate_error=make_err(), horizon_s=horizon_s,
+                           **kw).recovered
+        return {d: first_fall(lambda j, d=d: ok(j, d)) for d in directions}
 
     rows = []
     for k in fractions:
         rows.append({"kind": "underestimate", "size": k,
-                     **{name: envelope(lambda k=k: (lambda dv: -k * dv), kw) for name, kw in ctrl.items()}})
+                     **{name: falls(lambda k=k: (lambda dv: -k * dv), kw) for name, kw in ctrl.items()}})
     for e in noise:
-        def make(e=e):
-            rng = np.random.default_rng(seed)
-            return lambda _dv: rng.uniform(-e, e, size=2)
-        rows.append({"kind": "noise", "size": e, **{name: envelope(make, kw) for name, kw in ctrl.items()}})
-    return {"rows": rows}
+        row = {"kind": "noise", "size": e, "draws": draws}
+        for name, kw in ctrl.items():
+            per = []
+            for seed in range(draws):
+                def make(e=e, seed=seed):
+                    rng = np.random.default_rng(seed)
+                    return lambda _dv: rng.uniform(-e, e, size=2)
+                per.append(falls(make, kw))
+            row[name] = {d: float(np.median([p[d] for p in per])) for d in directions}
+            row[name + "_range"] = {d: [min(p[d] for p in per), max(p[d] for p in per)] for d in directions}
+        rows.append(row)
+    clean = {name: falls(lambda: None, kw) for name, kw in ctrl.items()}
+    return {"statistic": "first fall on a 2-198 N·s grid (4 N·s steps), 8 s horizon", "clean": clean, "rows": rows}

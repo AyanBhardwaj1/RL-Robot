@@ -348,81 +348,185 @@
    ]
   },
   "estimate": {
+   "statistic": "first fall on a 2-198 N\u00b7s grid (4 N\u00b7s steps), 8 s horizon",
+   "clean": {
+    "analytic": {
+     "front": 94.0,
+     "front-left": 66.0,
+     "left": 46.0
+    },
+    "learned": {
+     "front": 94.0,
+     "front-left": 62.0,
+     "left": 42.0
+    },
+    "shielded": {
+     "front": 94.0,
+     "front-left": 62.0,
+     "left": 42.0
+    }
+   },
    "rows": [
     {
      "kind": "underestimate",
      "size": 0.1,
      "analytic": {
-      "front": 87.3,
-      "front-left": 59.57,
-      "left": 41.99
+      "front": 90.0,
+      "front-left": 62.0,
+      "left": 46.0
      },
      "learned": {
-      "front": 89.84,
-      "front-left": 61.33,
-      "left": 43.75
+      "front": 22.0,
+      "front-left": 62.0,
+      "left": 46.0
      },
      "shielded": {
-      "front": 89.84,
-      "front-left": 61.33,
-      "left": 43.75
+      "front": 82.0,
+      "front-left": 62.0,
+      "left": 46.0
      }
     },
     {
      "kind": "underestimate",
      "size": 0.2,
      "analytic": {
-      "front": 4.69,
-      "front-left": 5.47,
-      "left": 4.1
+      "front": 6.0,
+      "front-left": 6.0,
+      "left": 6.0
      },
      "learned": {
-      "front": 64.26,
-      "front-left": 50.2,
-      "left": 4.1
+      "front": 6.0,
+      "front-left": 46.0,
+      "left": 6.0
      },
      "shielded": {
-      "front": 4.69,
-      "front-left": 42.77,
-      "left": 4.1
+      "front": 6.0,
+      "front-left": 46.0,
+      "left": 6.0
      }
     },
     {
      "kind": "noise",
      "size": 0.02,
+     "draws": 5,
      "analytic": {
-      "front": 91.99,
-      "front-left": 56.05,
-      "left": 43.95
+      "front": 94.0,
+      "front-left": 66.0,
+      "left": 46.0
+     },
+     "analytic_range": {
+      "front": [
+       26.0,
+       94.0
+      ],
+      "front-left": [
+       34.0,
+       66.0
+      ],
+      "left": [
+       46.0,
+       46.0
+      ]
      },
      "learned": {
-      "front": 89.84,
-      "front-left": 57.62,
-      "left": 32.23
+      "front": 30.0,
+      "front-left": 42.0,
+      "left": 42.0
+     },
+     "learned_range": {
+      "front": [
+       22.0,
+       66.0
+      ],
+      "front-left": [
+       38.0,
+       62.0
+      ],
+      "left": [
+       34.0,
+       42.0
+      ]
      },
      "shielded": {
-      "front": 91.99,
-      "front-left": 57.62,
-      "left": 32.23
+      "front": 30.0,
+      "front-left": 42.0,
+      "left": 42.0
+     },
+     "shielded_range": {
+      "front": [
+       26.0,
+       82.0
+      ],
+      "front-left": [
+       38.0,
+       62.0
+      ],
+      "left": [
+       34.0,
+       42.0
+      ]
      }
     },
     {
      "kind": "noise",
      "size": 0.05,
+     "draws": 5,
      "analytic": {
-      "front": 13.28,
-      "front-left": 17.38,
-      "left": 24.8
+      "front": 14.0,
+      "front-left": 22.0,
+      "left": 26.0
+     },
+     "analytic_range": {
+      "front": [
+       14.0,
+       18.0
+      ],
+      "front-left": [
+       18.0,
+       22.0
+      ],
+      "left": [
+       26.0,
+       30.0
+      ]
      },
      "learned": {
-      "front": 12.11,
-      "front-left": 16.99,
-      "left": 24.8
+      "front": 14.0,
+      "front-left": 22.0,
+      "left": 26.0
+     },
+     "learned_range": {
+      "front": [
+       14.0,
+       18.0
+      ],
+      "front-left": [
+       18.0,
+       26.0
+      ],
+      "left": [
+       26.0,
+       30.0
+      ]
      },
      "shielded": {
-      "front": 12.7,
-      "front-left": 16.99,
-      "left": 24.8
+      "front": 14.0,
+      "front-left": 22.0,
+      "left": 26.0
+     },
+     "shielded_range": {
+      "front": [
+       14.0,
+       18.0
+      ],
+      "front-left": [
+       18.0,
+       26.0
+      ],
+      "left": [
+       26.0,
+       30.0
+      ]
      }
     }
    ]

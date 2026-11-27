@@ -29,6 +29,9 @@
   };
   // the learned residual stepping policy (python -m breakpoint humanoid-rl), loaded from stepper.json
   let learned = null, hardened = null; // published imitation stepper; the adversarially trained one
+  // read once at start-up: the URL is rewritten as soon as anything moves, before the policies have loaded
+  const START_Q = new URLSearchParams(location.search);
+  const START_CTRL = START_Q.get("ctrl"), START_LTEST = (START_Q.get("ltest") || "").split(",");
   const ctrlValue = () => (document.querySelector('input[name="ctrl"]:checked') || {}).value;
   const useLearned = () => (ctrlValue() === "learned" && !!learned) || (ctrlValue() === "hardened" && !!hardened);
   function biped() {
@@ -377,12 +380,13 @@
       $("#rl-shield").hidden = $("#rl-shield-title").hidden = $("#rl-try").hidden = false;
     }
     if (ev.estimate) { // humanoid_rl.estimate_attack: a corrupted estimate that every controller reads
-      const te = $("#rl-est tbody"), clean = ev.envelope.analytic;
+      const te = $("#rl-est tbody"), clean = (ev.estimate.clean || {}).analytic || ev.envelope.analytic;
       const f3 = (e) => `${n0.format(e.front)} / ${n0.format(e["front-left"])} / ${n0.format(e.left)}`;
       const bad = (e) => (["front", "front-left", "left"].some((k) => e[k] < 0.9 * clean[k]) ? " bad" : "");
-      ev.estimate.rows.forEach((r) => {
+      const rowsE = ev.estimate.clean ? [{ kind: "none", ...ev.estimate.clean }, ...ev.estimate.rows] : ev.estimate.rows;
+      rowsE.forEach((r) => {
         const tr = document.createElement("tr");
-        tr.append(td(r.kind === "underestimate" ? `Underestimates the fall by ${Math.round(r.size * 100)}%` : `Random noise ±${Math.round(r.size * 100)} cm`),
+        tr.append(td(r.kind === "none" ? "None" : r.kind === "underestimate" ? `Underestimates the fall by ${Math.round(r.size * 100)}%` : `Random noise ±${Math.round(r.size * 100)} cm`),
           td(f3(r.analytic), "num" + bad(r.analytic)), td(f3(r.learned), "num" + bad(r.learned)), td(f3(r.shielded), "num" + bad(r.shielded)));
         te.appendChild(tr);
       });
@@ -512,9 +516,9 @@
       if (!w || w.mode === "hip") return;
       hardened = window.BreakpointPolicy.makeStepper(w);
       syncLevers();
-      if (new URLSearchParams(location.search).get("ctrl") === "hardened") {
+      if (START_CTRL === "hardened") {
         document.querySelector('input[name="ctrl"][value="hardened"]').checked = true;
-        const lt = (new URLSearchParams(location.search).get("ltest") || "").split(",");
+        const lt = START_LTEST;
         document.querySelectorAll('input[name="ltest"]').forEach((c) => { c.checked = lt.includes(c.value); });
         syncLevers(); refreshEnvelope(); shove(last.dir);
       }
@@ -523,9 +527,9 @@
       if (!w || w.mode === "hip") return; // a hip policy commands the torso, not the footstep
       learned = window.BreakpointPolicy.makeStepper(w);
       syncLevers();
-      if (new URLSearchParams(location.search).get("ctrl") === "learned") {
+      if (START_CTRL === "learned") {
         document.querySelector('input[name="ctrl"][value="learned"]').checked = true;
-        const lt = (new URLSearchParams(location.search).get("ltest") || "").split(",");
+        const lt = START_LTEST;
         document.querySelectorAll('input[name="ltest"]').forEach((c) => { c.checked = lt.includes(c.value); });
         syncLevers();
         refreshEnvelope(); shove(last.dir);

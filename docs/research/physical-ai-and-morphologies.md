@@ -176,16 +176,20 @@ them; the imitation version is to aim part of each DAgger round at the weak spot
 (`--focus 0.3`: 30% of the shoves come with a 15–30 kg load, front or rear, at 60–105% of the expert's
 limit). Re-running seed 1 that way:
 
-| Seed 1, front limit with a load (N·s) | 20 kg | 30 kg | 40 kg | Jobs: saved / lost | ±2 cm estimate noise |
-|---|---|---|---|---|---|
-| Expert | 122 | 136 | 148 | – | 92 / 56 / 44 |
-| Plain DAgger | 79 | 87 | 83 | 0 / 2 | 92 / 53 / 44 |
-| DAgger with audit-driven data | 118 | 136 | 147 | 0 / 0 | 41 / 61 / 34 |
+| Seed 1, front limit with a load (N·s) | 20 kg | 30 kg | 40 kg | Jobs: saved / lost |
+|---|---|---|---|---|
+| Expert | 122 | 136 | 148 | – |
+| Plain DAgger | 79 | 87 | 83 | 0 / 2 |
+| DAgger with audit-driven data | 118 | 136 | 147 | 0 / 0 |
+| ... plus adversarial training (2 cm) | 121 | 135 | 148 | 1 / 13 (p = 0.002) |
 
-The targeted data fixed the weak spot, out to 40 kg, and cost nothing on the jobs. It also made the policy
-far more sensitive to noise in the state estimate (front limit under ±2 cm noise 92 → 41). Fixing one
-weakness opened another, which is why every change to a learned controller has to go back through the
-whole audit, not just the test that motivated it.
+The targeted data fixed the weak spot, out to 40 kg, at no cost on the jobs. The caveat is that it was
+scored on the distribution it trained on (heavy loads, front and rear), so it is a fix, not a test of
+generalisation. Adding adversarial training on top made it robust to the 2 cm input attack (89 / 58 / 43
+N·s) but lost 13 job shifts: each fix is a trade, which is why every change has to go back through the
+whole audit, not only the test that motivated it. (A first version of this table also reported that the
+targeted data made the policy sensitive to estimate noise; that came from a single noise draw and does not
+hold up over several, so it is withdrawn.)
 
 ### A learned stepper is fragile; a shield and adversarial training each help
 
@@ -225,31 +229,39 @@ within its 10 cm). Together, hardened policy plus shield, they hold the analytic
 side under attack, at the price of the clean rear limit. And the shield's guarantee assumes its own reference, the
 analytic step, is computed from an estimate the attacker cannot reach.
 
-### A fair test: corrupt the estimate every controller reads
+### Corrupting the estimate itself, and what bisection hides
 
 The attack above corrupts only the network's inputs. A real sensor or estimator fault corrupts the state
-estimate that every controller reads, the shield's reference included. `estimate_attack` does that inside
-the simulation: either the estimator underestimates how far the robot is falling (it reports the capture
-point a fraction closer to the support foot than it is; zero at rest), or it adds fresh random noise each
-2 ms tick. Breaking points, front / diagonal / side N·s:
+estimate the controllers read. `estimate_attack` does that inside the simulation: the estimator either
+underestimates how far the robot is falling (it reports the capture point a fraction closer to the support
+foot than it is) or adds fresh random noise each 2 ms tick. It is still not a level playing field: the
+network also reads the true current centre-of-mass position and velocity, which neither this error nor
+control latency touches (see the limitations below).
 
-| Error in the shared estimate | Analytic | Learned (published) | Learned, shielded | Adversarially trained |
-|---|---|---|---|---|
-| none | 92 / 63 / 44 | 92 / 62 / 44 | 92 / 62 / 44 | 82 / 62 / 44 |
-| underestimates the fall by 10% | 87 / 60 / 42 | 89 / 60 / 34 | 89 / 60 / 34 | 90 / 61 / 44 |
-| underestimates the fall by 20% | 5 / 5 / 4 | 66 / 52 / 4 | 5 / 52 / 4 | 64 / 50 / 4 |
-| random noise ±2 cm | 92 / 56 / 44 | 68 / 38 / 32 | 68 / 46 / 34 | 90 / 58 / 32 |
-| random noise ±5 cm | 13 / 17 / 25 | 12 / 17 / 25 | 12 / 17 / 25 | 12 / 17 / 25 |
+Under these errors, surviving a shove no longer implies surviving every smaller one, so a bisected
+"breaking point" can land anywhere; an independent review caught a first version of this table that did
+exactly that and reported the opposite of the result below. Each cell is now the **first fall**: the smallest
+shove, on a 4 N·s grid up to 200, that topples the robot, with an 8 s horizon; for noise, the median of five
+draws. Published policy, front / diagonal / side N·s:
 
-Two results reverse the earlier picture. **A biased estimator breaks the analytic controller first.** If the
-capture point is reported 20% short, ankle balance chases a point short of where the robot is falling,
-which is unstable, and every analytic step lands short: the robot falls from a 5 N·s nudge. The learned
-stepper also reads the centre of mass position and velocity directly, so it still steps far enough for
-66 N·s from the front. **The shield then becomes a liability**: its reference is the corrupted analytic step,
-so it overrides the network's good step and the front limit falls from 66 to 5. A shield is only as
-trustworthy as the estimate behind it. Under random noise the ordering flips back: the analytic controller
-shrugs off ±2 cm, the published network does not (68 / 38 / 32), and the adversarially trained network
-mostly does (90 / 58 / 32), so hardening against a worst-case input error carried over to plain noise.
+| Error in the estimate | Analytic | Learned | Learned, shielded |
+|---|---|---|---|
+| none | 94 / 66 / 46 | 78 / 62 / 46 | 78 / 62 / 46 |
+| underestimates the fall by 10% | 90 / 62 / 46 | 18 / 10 / 38 | 90 / 58 / 38 |
+| underestimates the fall by 20% | 6 / 6 / 6 | 14 / 30 / 6 | 6 / 30 / 6 |
+| random noise ±2 cm (median of 5) | 94 / 66 / 46 | 22 / 38 / 34 | 34 / 50 / 42 |
+| random noise ±5 cm (median of 5) | 14 / 22 / 26 | 14 / 22 / 26 | 14 / 22 / 26 |
+
+Three things follow. **The learned stepper has holes even with clean inputs**: it first falls at 78 N·s from
+the front although it survives 92, which the bisected envelope (92) hides; an envelope from bisection is
+only trustworthy for a controller whose success set is known to be monotonic, which a learned one is not.
+**Under estimate errors the learned stepper is the fragile one**: a 10% underestimate or 2 cm of noise takes
+its first fall from 78 to around 20 N·s, while the analytic controller barely moves. **Here the shield
+helps**: falling back to the analytic step restores most of the 10% case (90 / 58 / 38) and some of the
+noise case. A 20% underestimate is a different matter: for the analytic ankle controller it is a centre-of-
+pressure gain of 0.8 on the capture point, which is unstable on its own, so every controller falls from a
+6 N·s nudge; that row measures a design choice (a gain of exactly 1), not a robustness limit. Noise of
+±5 cm defeats everything.
 
 ### Giving the policy something to learn: the hip strategy
 

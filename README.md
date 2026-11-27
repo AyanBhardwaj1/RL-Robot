@@ -76,18 +76,19 @@ and the browser lab at `/humanoid`):
     25 / 54 / 37 N·s. A Simplex-style runtime shield (fall back to the analytic step past 10 cm) keeps the
     learned policy in charge of 97% of footsteps and restores the front (91) but not the side (37);
     adversarial training inside DAgger restores the side but costs the clean rear limit (91 → 49); both
-    together hold 92 / 60 / 44 under attack. Corrupting the shared state estimate instead (fair to every
-    controller) reverses it: an estimator that underestimates the fall by 20% topples the analytic controller
-    at 5 N·s while the learned stepper holds 66, and the shield, trusting the corrupted reference, drags the
-    learned stepper down to 5. A shield is only as good as the estimate behind it.
+    together hold 92 / 60 / 44 under attack. Corrupting the capture-point estimate instead, and measuring the
+    first fall on a grid (bisection can skip holes; a review caught it doing so): the learned stepper first
+    falls at 78 N·s from the front even with clean inputs (its bisected limit, 92, hides a hole), and at
+    18 N·s if the estimator underestimates the fall by 10%, where the analytic controller holds 90; the
+    shield restores 90.
   - *What the job audit misses*: three seeds of the published recipe agree on envelope and job odds, but two
     of them keep only 79–80 of the expert's 122 N·s front with a 20 kg load, inside the training range; the
     750 sampled shifts rarely pair a heavy load with a near-limit front shove, the payload sweep caught it.
     Network size behaves the same way (8 to 64 units alike in range, 83–146 of 148 N·s at 40 kg). Aiming 30%
     of each DAgger round at that weak spot (`--focus 0.3`) fixed it (79 → 118 of 122 at 20 kg, 147 of 148 at
-    40 kg) but made the policy far more sensitive to estimate noise (92 → 41 under ±2 cm): fixing one
-    weakness opened another, so every change goes back through the whole audit. The reward-only policy falls
-    with a 40 kg load and no shove at all.
+    40 kg, scored on the loads it trained on); adding adversarial training too made it robust to the input
+    attack but lost 13 job shifts. Every fix is a trade, so every change goes back through the whole audit.
+    The reward-only policy falls with a 40 kg load and no shove at all.
   - *Residual* (correct the capture-point footstep): nothing to win, since every side-shove step is already
     at the 40 cm reach limit. *Hip strategy* (a torso swing shifts the centroidal moment pivot): the analytic
     rule lifts the envelope 4–10%; a learned hip policy matches it and adds about 5% on the diagonals.
@@ -408,8 +409,16 @@ a unit-test suite.
   momentum, no swing-leg dynamics). It compares designs; it does not replace whole-body simulation.
   The biped compensates latency with a Smith predictor; the wheeled base acts on the raw delayed
   measurement, which is conservative for the wheels. Its tip-over threshold is a heuristic.
-- The humanoid learning results are small-budget, single-seed CPU runs (32,000 episodes of PPO; a few
-  thousand labelled states for imitation). "PPO did not learn to step" means with these settings and this
+- The learned stepper reads the true current centre-of-mass position and velocity, while the analytic
+  controller reads the latency-delayed (Smith-predicted) capture-point estimate, and the imitation labels
+  come from the true state. Every learned-versus-analytic comparison here, especially with latency or a
+  corrupted estimate, gives the network that advantage; removing it means retraining on delayed inputs.
+- Push envelopes come from bisection, which assumes that surviving a shove means surviving every smaller
+  one. That holds for the analytic controller in clean conditions but not for a learned stepper (the
+  published one first falls at 78 N·s from the front yet survives 92) or under estimate errors; the
+  estimate-error audit therefore reports the first fall on a grid.
+- The humanoid learning results are small-budget CPU runs (mostly single seeds; three seeds for the
+  published recipe; 32,000 episodes of PPO; a few thousand labelled states for imitation). "PPO did not learn to step" means with these settings and this
   budget, not that it cannot. The imitation teacher is the analytic controller in the same simulator, so
   the learned stepper can at best match it; on a robot the teacher would be teleoperation or a slower
   optimisation-based controller, with their own errors.
