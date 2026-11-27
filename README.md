@@ -83,8 +83,11 @@ and the browser lab at `/humanoid`):
   - *What the job audit misses*: three seeds of the published recipe agree on envelope and job odds, but two
     of them keep only 79–80 of the expert's 122 N·s front with a 20 kg load, inside the training range; the
     750 sampled shifts rarely pair a heavy load with a near-limit front shove, the payload sweep caught it.
-    Network size behaves the same way (8 to 64 units alike in range, 83–146 of 148 N·s at 40 kg). The
-    reward-only policy falls with a 40 kg load and no shove at all.
+    Network size behaves the same way (8 to 64 units alike in range, 83–146 of 148 N·s at 40 kg). Aiming 30%
+    of each DAgger round at that weak spot (`--focus 0.3`) fixed it (79 → 118 of 122 at 20 kg, 147 of 148 at
+    40 kg) but made the policy far more sensitive to estimate noise (92 → 41 under ±2 cm): fixing one
+    weakness opened another, so every change goes back through the whole audit. The reward-only policy falls
+    with a 40 kg load and no shove at all.
   - *Residual* (correct the capture-point footstep): nothing to win, since every side-shove step is already
     at the 40 cm reach limit. *Hip strategy* (a torso swing shifts the centroidal moment pivot): the analytic
     rule lifts the envelope 4–10%; a learned hip policy matches it and adds about 5% on the diagonals.

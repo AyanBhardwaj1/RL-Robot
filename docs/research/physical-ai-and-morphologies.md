@@ -171,6 +171,22 @@ pair a heavy load with a front shove near the limit; the payload sweep did. So "
 is true of one seed, not of the recipe, and a learned controller needs a sweep over the conditions it will
 meet, not only a sample of shifts.
 
+**Closing the loop: audit-driven data.** Breakpoint's quadruped lab hunts for failures and then trains on
+them; the imitation version is to aim part of each DAgger round at the weak spot the audit found
+(`--focus 0.3`: 30% of the shoves come with a 15–30 kg load, front or rear, at 60–105% of the expert's
+limit). Re-running seed 1 that way:
+
+| Seed 1, front limit with a load (N·s) | 20 kg | 30 kg | 40 kg | Jobs: saved / lost | ±2 cm estimate noise |
+|---|---|---|---|---|---|
+| Expert | 122 | 136 | 148 | – | 92 / 56 / 44 |
+| Plain DAgger | 79 | 87 | 83 | 0 / 2 | 92 / 53 / 44 |
+| DAgger with audit-driven data | 118 | 136 | 147 | 0 / 0 | 41 / 61 / 34 |
+
+The targeted data fixed the weak spot, out to 40 kg, and cost nothing on the jobs. It also made the policy
+far more sensitive to noise in the state estimate (front limit under ±2 cm noise 92 → 41). Fixing one
+weakness opened another, which is why every change to a learned controller has to go back through the
+whole audit, not just the test that motivated it.
+
 ### A learned stepper is fragile; a shield and adversarial training each help
 
 An adversarial error of 2 cm in each of the network's inputs (centre of mass, velocity and the
