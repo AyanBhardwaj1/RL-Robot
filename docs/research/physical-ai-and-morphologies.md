@@ -282,7 +282,7 @@ Aiming at both weak spots at once (`--focus 0.3 --focus-mix`: half the aimed sho
 | Holes (0.5 N·s scan, 4 directions) | 2 | 0 | 0 |
 | Jobs: saved / lost of 750 | 0 / 4 | 0 / 1 | 0 / 0 |
 | First fall, 10% estimate underestimate, front | 18 | 26 | 90 |
-| Front with 20 / 30 / 40 kg (expert 122 / 136 / 148) | 121 / 136 / 146 | 88 / 131 / 122 | 119 / 69 / 83 |
+| Front with 20 / 30 / 40 kg (expert 122 / 136 / 148) | 121 / 134 / 146 | 88 / 131 / 122 | 119 / 69 / 83 |
 
 It has no holes, loses no shift, and is as robust as the analytic controller to a 10% estimate error, but
 it falls short at 30 kg, a load its targeted data covered. The lab keeps the published policy; this one is
