@@ -155,7 +155,7 @@ weakness in learned quadruped controllers, [RSS 2024, arXiv:2405.12424](https://
 cuts the published policy's front limit from 92 to 25 N·s; random noise of the same size cuts it to 61.
 The analytic controller does not read those inputs and holds 92 whatever the error.
 
-The fix is runtime assurance, the Simplex architecture (Seto et al., 1998; [Sha, IEEE Software 2001](https://doi.org/10.1109/52.903160)):
+The fix is runtime assurance, the Simplex architecture (Seto et al., 1998; Sha, "Using simplicity to control complexity", IEEE Software 2001):
 let the learned controller act only while a simple, trusted monitor accepts its command. Here the monitor
 compares the learned footstep with the analytic capture-point footstep (which the robot computes anyway),
 both after the reach limits, and falls back to the analytic step when they differ by more than 10 cm.
