@@ -69,5 +69,6 @@ python -m breakpoint humanoid-rl --mode imitate --episodes 150 --dagger 4 --seed
 # hole-targeted data: aim 20% of each DAgger round at the holes the published policy's hole scan found
 python -m breakpoint humanoid-rl --mode imitate --episodes 150 --dagger 4 --focus 0.2 --focus-holes runs/humanoid/rl/evaluation.json --out runs/humanoid/extra/imitate_holes
 python -m breakpoint humanoid-rl --mode imitate --episodes 150 --dagger 4 --focus 0.3 --focus-holes runs/humanoid/rl/evaluation.json --focus-mix --out runs/humanoid/extra/imitate_holes_payload
+python -m breakpoint humanoid-rl --mode imitate --episodes 150 --dagger 4 --seed 2 --focus 0.3 --focus-holes runs/humanoid/extra/imitate_s2/evaluation.json --focus-mix --out runs/humanoid/extra/imitate_s2_holes_payload
 python scripts/export_policy.py runs/humanoid/rl/stepper.npz runs/humanoid/rl/stepper.txt
 python -m breakpoint fall-predict --out runs/humanoid/fall_predict.json
