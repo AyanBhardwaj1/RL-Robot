@@ -255,6 +255,9 @@ draws. Published policy, front / diagonal / side N·s:
 Three things follow. **The learned stepper has holes even with clean inputs**: it first falls at 78 N·s from
 the front although it survives 92, which the bisected envelope (92) hides; an envelope from bisection is
 only trustworthy for a controller whose success set is known to be monotonic, which a learned one is not.
+A grid has the opposite blind spot: the adversarially trained stepper's first fall on the grid is 94 N·s
+from the front, yet bisection found a failure at 82, inside a gap between grid points. Neither search
+proves a policy safe below a number; together they bracket it.
 **Under estimate errors the learned stepper is the fragile one**: a 10% underestimate or 2 cm of noise takes
 its first fall from 78 to around 20 N·s, while the analytic controller barely moves. **Here the shield
 helps**: falling back to the analytic step restores most of the 10% case (90 / 58 / 38) and some of the

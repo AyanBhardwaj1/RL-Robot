@@ -416,7 +416,8 @@ a unit-test suite.
 - Push envelopes come from bisection, which assumes that surviving a shove means surviving every smaller
   one. That holds for the analytic controller in clean conditions but not for a learned stepper (the
   published one first falls at 78 N·s from the front yet survives 92) or under estimate errors; the
-  estimate-error audit therefore reports the first fall on a grid.
+  estimate-error audit therefore reports the first fall on a grid, which in turn can miss a hole narrower
+  than its 4 N·s spacing. No finite search proves a learned policy safe below a number.
 - The humanoid learning results are small-budget CPU runs (mostly single seeds; three seeds for the
   published recipe; 32,000 episodes of PPO; a few thousand labelled states for imitation). "PPO did not learn to step" means with these settings and this
   budget, not that it cannot. The imitation teacher is the analytic controller in the same simulator, so
