@@ -81,25 +81,71 @@ beat. Learned balancers in the literature beat capture-point limits by 11–20% 
 because they use whole-body effects (hip strategy, arm swing, angular momentum) that a point-mass pendulum
 does not have. Adding those is the way to give a learned policy something to learn.
 
-### Learning to step from scratch, and two curriculum lessons
+### Learning to step from scratch: reward alone versus imitation
 
-With no analytic footstep to correct (`--mode scratch`), the policy must discover where to step. Starting
-from a network that steps in place (25 N·s front and rear, 36–37 sideways: the ankle-only limits), the
-first run (160 iterations x 128 episodes) learned to step forward after a shove from behind, 25 → 87 N·s,
-95% of the analytic controller, but stayed at stepping-in-place levels in the other directions, and in the
-jobs it loses 52 shifts the analytic controller saves. Two curriculum lessons came out of it:
+With no analytic footstep to correct (`--mode scratch`), the policy must discover where to step. It starts
+from a network that steps in place (25 N·s front and rear, 36–37 sideways: the ankle-only limits).
 
-1. **One shared shove scale starves hard directions.** The curriculum kept a single scale relative to the
-   analytic breaking point in each direction; where the policy was weak, every shove failed and produced
-   nothing to learn from. Fix: a scale per direction.
-2. **A per-direction scale with a low floor starves them differently.** Shrunk to 0.2 x the analytic limit,
-   a direction gets shoves the ankles absorb, which need no step, so there is no stepping decision and no
-   data: two runs then learned nothing anywhere. Fix: never draw a shove below the ankle-only limit.
+**By reward alone, PPO did not learn to step.** After 250 iterations x 128 episodes (32,000 shoves) the
+from-scratch policy is still at stepping-in-place levels in every direction and loses 69 of 750 job shifts
+the analytic controller saves (p < 0.001). Out of its training range it is worse than useless: with a
+40 kg payload it falls with no shove at all, because the load moves the capture point outside the foot
+and the policy steps the wrong way. An earlier from-scratch run that seemed to learn forward stepping
+(25 → 87 N·s on shoves from behind) was trained with a bug an independent review found: when the foot
+slipped, the lab re-ran the shove on a grippy floor to explain the cause, and that rerun called the
+training policy again, adding decisions from a different world to the batch. With the bug fixed and the
+same settings, nothing was learned. The curriculum lessons from that work still hold (a shared shove scale
+starves hard directions; a per-direction scale with a floor below the ankle-only limit produces no stepping
+decisions), but sparse survive-or-fall reward is simply a weak signal for where to put a foot.
 
-A learned stepper is also fragile in a way the analytic one is not: an adversarial observation error of
-2 cm (chosen by a fast-gradient-sign attack to shorten the step) cuts its front limit from 43 to 25 N·s,
-while random noise of the same size does not hurt it (Shi et al. found the same for learned quadruped
-controllers, [RSS 2024, arXiv:2405.12424](https://arxiv.org/pdf/2405.12424)).
+**By imitation, the same network matches the expert in minutes.** `--mode imitate` uses the analytic
+controller as a teacher. Behaviour cloning records (state, footstep) pairs from 1,200 recoveries across the
+job profiles and fits the network by least squares; it never sees the analytic step as an input. Then
+DAgger ([Ross, Gordon and Bagnell, AISTATS 2011](https://arxiv.org/abs/1011.0686)) lets the cloned policy
+act, labels the states it reaches with what the expert would do there, and refits on everything (4 rounds,
+6,048 labelled states). Audited on the same 750 shifts:
+
+| Stepping policy (scratch mode, 10-64-64-2) | Front | Diagonal | Side | Jobs: saved / lost vs analytic |
+|---|---|---|---|---|
+| Stepping in place (start) | 25 | 36 | 37 | – |
+| PPO, reward only (32,000 episodes) | 25 | 36–40 | 37 | 0 / 69 |
+| Behaviour cloning only | 25 | 63 | 44 | 0 / 16 |
+| Behaviour cloning + DAgger (published) | 92 | 63 | 44 | 0 / 2 (p = 0.5) |
+| ... then PPO fine-tuning (120 iterations) | 64 | 63 | 44 | 2 / 5 (p = 0.45) |
+| Analytic capture point | 92 | 63 | 44 | – |
+
+Three results stand out. **DAgger matters**: cloning alone matches the expert sideways but collapses to
+stepping in place front and rear, the compounding-error failure DAgger was designed for (small errors take
+the clone to states the expert never visited, where it has no data). **The imitation generalises**: past the
+training range (40 kg payloads, friction 0.2) it tracks the analytic controller within 4%, unlike the
+reward-only policy. **Reward fine-tuning hurt**: PPO from the cloned policy, with a fresh critic and the
+adversarial curriculum, cut the front limit from 92 to 64 N·s while fixing two shifts and breaking five; RL
+fine-tuning is known to forget pre-trained skills it is not currently being rewarded for ([Wołczyk et al.,
+ICML 2024, arXiv:2402.02868](https://arxiv.org/abs/2402.02868)). The lab therefore publishes the DAgger policy.
+
+**How small can it be?** The same recipe with narrower hidden layers, for onboard compute:
+
+| Hidden units (parameters) | Front / rear | Jobs: saved / lost |
+|---|---|---|
+| 8 (178) | 40 / 90 | 1 / 4 |
+| 16 (482) | 92 / 91 | 0 / 5 |
+| 64 (4,994, published) | 92 / 92 | 0 / 2 |
+
+### A learned stepper is fragile, and a shield fixes it
+
+Matching the expert on clean inputs is not the same as being as safe. An adversarial observation error of
+2 cm per input (chosen by a fast-gradient-sign attack to shorten the step; Shi et al. found the same
+weakness in learned quadruped controllers, [RSS 2024, arXiv:2405.12424](https://arxiv.org/pdf/2405.12424))
+cuts the published policy's front limit from 92 to 25 N·s; random noise of the same size cuts it to 61.
+The analytic controller does not read those inputs and holds 92 whatever the error.
+
+The fix is runtime assurance, the Simplex architecture (Seto et al., 1998; [Sha, IEEE Software 2001](https://doi.org/10.1109/52.903160)):
+let the learned controller act only while a simple, trusted monitor accepts its command. Here the monitor
+compares the learned footstep with the analytic capture-point footstep (which the robot computes anyway),
+both after the reach limits, and falls back to the analytic step when they differ by more than 10 cm.
+Behind the shield the learned policy still chooses 94% of the footsteps in job shifts, loses no shift the
+analytic controller saves, and the same 2 cm attack now leaves 92 / 43 N·s instead of 25 / 43. An attacker
+can move the footstep by at most the tolerance before the fallback takes it back.
 
 ### Giving the policy something to learn: the hip strategy
 
@@ -115,11 +161,17 @@ bang-bang swing, accelerate then brake, timed so the torso stops at 0.4 rad, onc
 | Analytic rule: full torque toward the capture point | 97 | 65 | 49 |
 | Learned hip policy (PPO, 12,800 episodes) | 96 | 68–69 | 48–49 |
 
-The analytic rule adds 5–11%, in the range learned whole-body balancers report over capture-point limits.
+The analytic rule adds 4–10% (front 92 → 97, diagonal 63 → 65, side 44 → 49), in the range learned whole-body balancers report over capture-point limits.
 The learned hip policy matches it and beats it on the diagonals by about 5%; in the jobs it saves 3 more
 shifts and loses none, which is not significant (sign test p = 0.25). The envelope gain barely reaches the
 jobs (the analytic hip fixes 1 of 750 shifts) because most job failures are shoves well past 49 N·s: an
 envelope and an operational odds can disagree, which is why Breakpoint reports both.
+
+The torso swing moves the point the ground force acts through, so friction limits it too: the lab caps the
+swing so that point stays inside the friction cone. An independent review caught an earlier version that
+applied the cap before the swing, which let a 120 N·m swing "save" side shoves on a 0.3-friction floor while
+needing 1.34 times the available grip; the envelopes above, at friction 0.8, never came near the limit and
+are unchanged (the hip policy was retrained after the fix and reproduces them).
 
 ## Predicting falls
 
@@ -156,3 +208,7 @@ is enough for a protective stop or a controlled-fall behaviour (hazard H1/H6's m
 - Arm motion during a task (a moving centre of mass), not just a static reach, and the lean-back a real
   controller uses to carry a load far out.
 - Chunking with the policy's own inference-time distribution (measured, not a constant).
+- DAgger with noisy and adversarial observations in the data (adversarial training), to see whether the
+  learned stepper can be hardened, not just shielded.
+- A student policy with a short observation history that estimates lag and payload online (as rapid motor
+  adaptation does), distilled from a teacher that is told them.

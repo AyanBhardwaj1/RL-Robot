@@ -131,7 +131,7 @@
 
   <section class="hum-jobs hum-rl" aria-labelledby="rl-title">
     <h2 id="rl-title">A learned stepping policy, audited</h2>
-    <p>A small network learns where to step by reinforcement learning (PPO in numpy). The actor sees only what a robot can measure; the critic also sees the payload, friction, lag and the shove (an asymmetric actor-critic). Conditions come from the job profiles, and shoves follow an adaptive, adversarial curriculum that keeps them at the edge of what the policy can survive. Then Breakpoint audits it like any other controller: same sampled shifts as the analytic controller, paired. Switch “Biped controller” to Learned above to try it. (<code>python -m breakpoint humanoid-rl</code>)</p>
+    <p>A small network learns where to step, two ways. By reinforcement learning (PPO in numpy): the actor sees only what a robot can measure, the critic also sees the payload, friction, lag and the shove (an asymmetric actor-critic), conditions come from the job profiles, and shoves follow an adaptive, adversarial curriculum. Or by imitation: behaviour cloning of the analytic controller, then DAgger, which lets the network act and has the analytic controller label the states it reaches. Breakpoint audits every version like any other controller: same sampled shifts as the analytic controller, paired. Switch “Biped controller” to Learned above to try the published one. (<code>python -m breakpoint humanoid-rl</code>)</p>
     <p class="lever-note" id="rl-mode"></p>
     <figure class="rl-curve"><svg id="rl-curve" viewBox="0 0 640 200" role="img" aria-label="Learning curve: average shove size the policy handles, relative to the analytic controller, over training"></svg>
       <figcaption id="rl-curve-cap"></figcaption></figure>
@@ -141,6 +141,9 @@
     <p class="lever-note" id="rl-attack-note"></p>
     <h3 id="rl-shield-title" hidden>Runtime assurance: a shield around the learned policy</h3>
     <p class="lever-note" id="rl-shield" hidden></p>
+    <h3 id="rl-ood-title" hidden>Past the training range</h3>
+    <div class="tablewrap"><table id="rl-ood" hidden><thead><tr><th scope="col">Condition</th><th scope="col">Analytic: front / side</th><th scope="col">Learned</th><th scope="col">Learned, shielded</th></tr></thead><tbody></tbody></table></div>
+    <p class="lever-note" id="rl-ood-note" hidden>Domain randomisation covered payloads of 0–25 kg and friction 0.3–0.9 (the job profiles); rows marked “outside” were never seen in training. Breaking points in N·s.</p>
   </section>
 
   <section class="hum-jobs hum-chunking" aria-labelledby="chunk-title">

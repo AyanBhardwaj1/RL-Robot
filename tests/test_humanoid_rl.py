@@ -141,7 +141,7 @@ def test_hip_swing_respects_the_friction_cone():
         "        LOG.append(float(np.linalg.norm(x - p)) / max_offset)\n        # integrate LIP (semi-implicit Euler)\n")
     ns = dict(vars(hm))
     ns["LOG"] = log = []
-    exec(src, ns)
+    exec(src, ns)  # noqa: S102 -- instrument our own recover() source to log the applied pivot
     rob = replace(hm.Humanoid(), hip_torque=120.0)
     for imp, deg in ((41.0, 90.0), (60.0, 0.0), (74.0, 180.0)):
         log.clear()
@@ -169,3 +169,27 @@ def test_shield_report_on_a_zero_policy_matches_the_analytic_controller():
     r = shield_report(pol, trials=3)
     assert r["authority"] == 1.0 and r["jobs"]["fixed"] == r["jobs"]["broken"] == 0
     assert abs(r["envelope"]["front"] - breaking_point(DIRECTIONS["front"])) < 1.0
+
+
+def test_ood_sweep_marks_the_training_range_and_a_zero_policy_tracks_the_analytic_controller():
+    from breakpoint.humanoid_rl import StepPolicy, ood_sweep
+
+    pol = StepPolicy(seed=0)
+    for layer in pol.actor.W:
+        layer[:] = 0.0
+    r = ood_sweep(pol, directions=("front",), iters=6, axes={"payload_kg": (0.0, 40.0)})
+    rows = r["payload_kg"]
+    assert [x["in_training_range"] for x in rows] == [True, False]
+    for x in rows:
+        assert x["learned"]["front"] == x["analytic"]["front"] == x["shielded"]["front"]
+
+
+def test_saved_evaluation_records_how_the_policy_was_trained(tmp_path):
+    import json
+
+    from breakpoint.humanoid_rl import save_eval
+
+    save_eval({}, [{"round": 0, "samples": 10}], tmp_path / "a.json")
+    save_eval({}, [{"iteration": 1, "shove_scale": 0.5}], tmp_path / "b.json")
+    assert json.loads((tmp_path / "a.json").read_text())["method"] == "imitation"
+    assert json.loads((tmp_path / "b.json").read_text())["method"] == "rl"

@@ -43,10 +43,12 @@ python -m breakpoint fleet    --log runs/fleet/tote-handling.jsonl --out runs/fl
 python -m breakpoint episodes --demo 200 --write-demo runs/episodes/teleop-demo.jsonl --out runs/episodes/teleop-demo.json
 python -m breakpoint chunking --out runs/humanoid/chunking.json
 
-# 6. humanoid learning: stepping from scratch by RL (published), the hip strategy by RL, stepping by imitation
-#    (behaviour cloning + DAgger, then PPO fine-tuning), the C++ export, and fall prediction
-python -m breakpoint humanoid-rl --mode scratch --iterations 250 --seed 5 --out runs/humanoid/rl
-python -m breakpoint humanoid-rl --mode hip --iterations 100 --seed 3 --out runs/humanoid/rl_hip
+# 6. humanoid learning. Published stepper: imitation of the analytic controller (behaviour cloning + 4 DAgger
+#    rounds). For comparison: the same policy after PPO fine-tuning, stepping learned from scratch by PPO,
+#    and the hip strategy learned by PPO. Then the C++ export of the published stepper, and fall prediction.
+python -m breakpoint humanoid-rl --mode imitate --episodes 150 --dagger 4 --out runs/humanoid/rl
 python -m breakpoint humanoid-rl --mode imitate --episodes 150 --dagger 4 --finetune 120 --out runs/humanoid/rl_imitate
+python -m breakpoint humanoid-rl --mode scratch --iterations 250 --seed 5 --out runs/humanoid/rl_scratch
+python -m breakpoint humanoid-rl --mode hip --iterations 100 --seed 3 --out runs/humanoid/rl_hip
 python scripts/export_policy.py runs/humanoid/rl/stepper.npz runs/humanoid/rl/stepper.txt
 python -m breakpoint fall-predict --out runs/humanoid/fall_predict.json

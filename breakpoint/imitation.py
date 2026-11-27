@@ -67,16 +67,17 @@ def fit(policy: StepPolicy, xs: np.ndarray, ys: np.ndarray, epochs: int = 200, l
     return float(np.mean((policy.actor(xn) - ys) ** 2))
 
 
-def train(episodes: int = 600, dagger_rounds: int = 3, seed: int = 0, robot: Humanoid = Humanoid(), log=print) -> tuple:
+def train(episodes: int = 600, dagger_rounds: int = 3, seed: int = 0, robot: Humanoid = Humanoid(), log=print,
+          hidden: int = 64) -> tuple:
     rng = np.random.default_rng(seed)
-    policy = StepPolicy(seed=seed, mode="scratch")
+    policy = StepPolicy(seed=seed, hidden=hidden, mode="scratch")
     xs, ys = collect(None, _shoves(rng, episodes, robot), robot)
     history = [{"round": 0, "samples": len(xs), "mse": fit(policy, xs, ys, seed=seed)}]
     log(f"  behaviour cloning: {len(xs)} expert states, mse {history[-1]['mse']:.4f}")
     for r in range(1, dagger_rounds + 1):
         nx, ny = collect(policy, _shoves(rng, episodes // 2, robot), robot)  # the policy acts; the expert labels
         xs, ys = np.concatenate([xs, nx]), np.concatenate([ys, ny])
-        policy = StepPolicy(seed=seed + r, mode="scratch")  # refit from scratch on the aggregated data
+        policy = StepPolicy(seed=seed + r, hidden=hidden, mode="scratch")  # refit from scratch on the aggregated data
         history.append({"round": r, "samples": len(xs), "mse": fit(policy, xs, ys, seed=seed + r)})
         log(f"  DAgger round {r}: {len(nx)} new states visited by the policy, {len(xs)} total, mse {history[-1]['mse']:.4f}")
     return policy, history

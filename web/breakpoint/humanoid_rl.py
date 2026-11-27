@@ -359,12 +359,14 @@ def evaluate(policy: StepPolicy, trials: int = 150, robot: Humanoid = Humanoid()
     if attack and policy.mode != "hip":  # the attack perturbs the footstep slot; a hip policy has none
         out["attack"] = observation_attack(policy, robot=robot)
         out["shield"] = shield_report(policy, robot=robot, trials=trials)
+        out["ood"] = ood_sweep(policy, robot=robot)
     return out
 
 
 def to_text(ev: dict) -> str:
     a, l_ = ev["envelope"]["analytic"], ev["envelope"]["learned"]
-    lines = ["Learned residual stepping vs the analytic capture-point controller", "",
+    what = {"residual": "residual stepping", "scratch": "stepping (no analytic step)", "hip": "hip strategy"}
+    lines = [f"Learned {what.get(ev.get('mode', 'residual'), 'policy')} vs the analytic capture-point controller", "",
              "  push envelope (N·s)   " + "  ".join(f"{k:>11s}" for k in a),
              "  analytic              " + "  ".join(f"{v:>11.0f}" for v in a.values()),
              "  learned               " + "  ".join(f"{v:>11.0f}" for v in l_.values()), ""]
@@ -381,12 +383,26 @@ def to_text(ev: dict) -> str:
         for r in at["rows"]:
             lines.append(f"    ±{r['eps']:.2f}   random {r['random']['front']:5.0f} / {r['random']['left']:3.0f}   "
                          f"adversarial {r['adversarial']['front']:5.0f} / {r['adversarial']['left']:3.0f}")
+    if "shield" in ev:
+        sh = ev["shield"]
+        e, sj, at = sh["envelope"], sh["jobs"], sh["attack"]
+        lines += ["", (f"  shielded (analytic fallback beyond {sh['tolerance_m'] * 100:.0f} cm): learned authority "
+                      f"{sh['authority']:.1%} of job footsteps, envelope {e['front']:.0f} / {e['left']:.0f} N·s, "
+                      f"jobs +{sj['fixed']} / -{sj['broken']}, adversarial ±{at['eps']:.2f}: "
+                       f"{at['adversarial']['front']:.0f} / {at['adversarial']['left']:.0f} N·s")]
+    if "ood" in ev:
+        lines += ["", "  out of the training range (front / side N·s; * = outside it): analytic | learned | shielded"]
+        for axis, rows in ev["ood"].items():
+            for r in rows:
+                cell = " | ".join(f"{r[k]['front']:4.0f} / {r[k]['left']:3.0f}" for k in ("analytic", "learned", "shielded"))
+                lines.append(f"    {axis:11s} {r['value']:5.1f}{' ' if r['in_training_range'] else '*'}  {cell}")
     return "\n".join(lines)
 
 
 def save_eval(ev: dict, history: list, path: str | Path, episodes_per_iteration: int | None = None,
               other_modes: dict | None = None) -> None:
-    out = {"evaluation": ev, "training": history}
+    method = "imitation" if any("round" in h for h in history) else "rl"  # imitation histories log DAgger rounds
+    out = {"evaluation": ev, "training": history, "method": method}
     if episodes_per_iteration:
         out["episodes_per_iteration"] = episodes_per_iteration
     if other_modes:
@@ -450,12 +466,22 @@ def noisy_stepper(policy: StepPolicy, eps: float, seed: int = 0):
 SHIELD_TOL = 0.10  # metres between the learned and analytic footsteps
 
 
-def shielded(stepper, tol: float = SHIELD_TOL, log: list | None = None):
-    """Wrap a footstep-correction stepper: corrections larger than tol fall back to the analytic step (zero)."""
+def reach_clip(step: np.ndarray, robot: Humanoid = Humanoid()) -> np.ndarray:
+    """The footstep the robot can actually take (recover() applies the same leg and lateral reach limits)."""
+    step = np.asarray(step, dtype=float)
+    n = float(np.linalg.norm(step))
+    step = step * (robot.max_step / n) if n > robot.max_step else step.copy()
+    step[1] = float(np.clip(step[1], -robot.max_lateral_step, robot.max_lateral_step))
+    return step
+
+
+def shielded(stepper, tol: float = SHIELD_TOL, log: list | None = None, robot: Humanoid = Humanoid()):
+    """Wrap a footstep-correction stepper: if the step it leads to lands more than tol from the analytic step
+    (both after the reach limits), fall back to the analytic step (a zero correction)."""
 
     def f(obs: np.ndarray) -> np.ndarray:
         corr = np.asarray(stepper(obs), dtype=float)
-        ok = float(np.linalg.norm(corr)) <= tol
+        ok = float(np.linalg.norm(reach_clip(obs[8:10] + corr, robot) - reach_clip(obs[8:10], robot))) <= tol
         if log is not None:
             log.append(ok)
         return corr if ok else np.zeros(2)
@@ -468,7 +494,7 @@ def shield_report(policy: StepPolicy, robot: Humanoid = Humanoid(), trials: int 
     """The learned stepper behind the shield: its envelope, how often it keeps authority, paired job odds, and
     its breaking points under the same adversarial observation error as the unshielded attack."""
     log: list[bool] = []
-    f = shielded(policy.deterministic(), tol, log)
+    f = shielded(policy.deterministic(), tol, log, robot)
     env = envelope_with(f, robot)
     log.clear()
     jobs = paired_job_odds(f, trials=trials, robot=robot)
@@ -481,7 +507,7 @@ def observation_attack(policy: StepPolicy, eps_list=(0.0, 0.02, 0.05, 0.1), dire
                        robot: Humanoid = Humanoid(), iters: int = 10, shield: float | None = None) -> dict:
     """Breaking points under adversarial vs random observation errors of growing size (optionally shielded)."""
     rows = []
-    wrap = (lambda g: shielded(g, shield)) if shield is not None else (lambda g: g)
+    wrap = (lambda g: shielded(g, shield, robot=robot)) if shield is not None else (lambda g: g)
     for eps in eps_list:
         adv = wrap(adversarial_stepper(policy, eps) if eps else policy.deterministic())
         rnd = wrap(noisy_stepper(policy, eps) if eps else policy.deterministic())
@@ -492,3 +518,34 @@ def observation_attack(policy: StepPolicy, eps_list=(0.0, 0.02, 0.05, 0.1), dire
                                 for d in directions}})
     analytic = {d: breaking_point(DIRECTIONS[d], robot, iters=iters) for d in directions}
     return {"analytic": analytic, "rows": rows}
+
+
+# ---------------------------------------------------------------------------------------------------------
+# Out-of-distribution audit. A learned controller is only trained on the conditions its domain randomisation
+# covers (here the job profiles: payload 0-25 kg, friction 0.3-0.9). Physics-based controllers degrade
+# gracefully past that range because their model still holds; whether a learned one does is an empirical
+# question, and the one that matters when a robot is first sent to a job its training did not anticipate.
+
+OOD_AXES = {"payload_kg": (0.0, 10.0, 20.0, 30.0, 40.0), "friction": (0.8, 0.5, 0.3, 0.2)}
+TRAINED_RANGE = {"payload_kg": (0.0, 25.0), "friction": (0.3, 0.9)}
+
+
+def ood_sweep(policy: StepPolicy, robot: Humanoid = Humanoid(), directions=("front", "left"), iters: int = 10,
+              axes: dict = OOD_AXES, tol: float = SHIELD_TOL) -> dict:
+    """Breaking points of the analytic, learned and shielded controllers as one condition leaves the trained range."""
+    det = policy.deterministic()
+    ctrl = {"analytic": None, "learned": det, "shielded": shielded(det, tol, robot=robot)}
+    out = {}
+    for axis, values in axes.items():
+        rows = []
+        for v in values:
+            cond = Conditions(**{axis: v})
+            row = {"value": v, "in_training_range": TRAINED_RANGE[axis][0] <= v <= TRAINED_RANGE[axis][1]}
+            for name, f in ctrl.items():
+                kw = {} if f is None else {"stepper": f}
+                row[name] = {d: _bisect(lambda j, d=d, kw=kw, c=cond: recover(j, DIRECTIONS[d], robot, c, explain_slip=False,
+                                                                                 **kw).recovered, 200.0, iters)
+                             for d in directions}
+            rows.append(row)
+        out[axis] = rows
+    return out

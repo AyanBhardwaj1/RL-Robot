@@ -77,7 +77,7 @@
         <li>Hardening loop: failures are found, shrunk to minimal tests, replayed in training; a checkpoint ships only if it beats the start.</li>
         <li>Honest results: one round took readiness 76.5 → 82.6; a second round overfit; latency could not be trained away, so a latency gate took teleop failures from 10% to 0%.</li>
         <li><code>breakpoint/chunking.py</code>: what action chunking costs a VLA-style policy that gets shoved. If the chunked policy closes the balance loop itself, 400 ms synchronous chunks with 50 ms inference cut the biped’s front limit from 92 to 19 N·s at the worst moment; real-time chunking keeps it at 67.</li>
-        <li><code>breakpoint/humanoid_rl.py</code>: PPO for humanoid stepping with an asymmetric actor-critic (the critic also sees payload, friction, lag and the shove), job-profile domain randomisation and a per-direction adversarial curriculum, gradient-checked against finite differences. Audited against the analytic controller on the same shifts: a residual policy finds nothing to win (every side-shove step is already at the reach limit), a learned hip strategy adds about 5% on diagonals, and a from-scratch policy is broken by a 2 cm adversarial observation error.</li>
+        <li><code>breakpoint/humanoid_rl.py</code> and <code>imitation.py</code>: stepping learned two ways and audited against the analytic controller on the same shifts. PPO with an asymmetric actor-critic, job-profile domain randomisation and an adversarial curriculum (gradient-checked) did not learn to step from reward alone; behaviour cloning plus DAgger matched the expert (0 shifts saved, 2 lost of 750, p = 0.5), and cloning without DAgger did not. A Simplex-style runtime shield keeps the learned policy in charge of 94% of footsteps and restores the front limit a 2 cm adversarial observation error takes away (25 → 92 N·s).</li>
       </ul>
       <h3>Next I’d build</h3>
       <p>Use the same audit as an evaluation harness for a learned manipulation policy: grasp success versus tote mass, friction and sensor delay.</p>
@@ -130,7 +130,7 @@
       <ul>
         <li>Over 90 tests, lint-clean, CI on every push; the browser (JavaScript) and C++ ports are both tested against the Python model so none of the three can drift.</li>
         <li>A CLI with 20 commands, a local and a serverless web lab, and one script that regenerates every committed result (the humanoid results come back byte-identical).</li>
-        <li>Built with an AI coding agent, then reviewed eight times by independent reviewers; 62 findings fixed with regression tests, including a swing foot that still held weight and two jobs that shared one random stream.</li>
+        <li>Built with an AI coding agent, then reviewed nine times by independent reviewers; 70 findings fixed (bugs with regression tests), including a swing foot that still held weight and two jobs that shared one random stream.</li>
       </ul>
       <h3>Next I’d build</h3>
       <p>An editor extension that runs <code>breakpoint run</code> on the scenario under the cursor and shows the replay inline.</p>
@@ -172,7 +172,7 @@
         <li>Failures are explained from evidence, for example “fell 0.7 s after a 12 N·s shove from the right with slippery ground and a 3 kg payload”.</li>
         <li>Biped versus wheeled odds by job make the stability trade-off explicit.</li>
         <li><code>hazards.py</code>: every failure class becomes a hazard log entry with a measured frequency and 95% bound, severity, a 4×4 risk rating, mitigation and the command that re-verifies it. Top entry: wheeled base blocked on 45% of home-care routes (high risk); the wheel-legged hybrid cuts the same hazard to 9% (medium).</li>
-        <li><code>breakpoint/fall_predict.py</code>: a learned fall predictor that, catches 91% of held-out falls with a 526 ms median lead time (a capture-point rule: 84%, 360 ms), long enough for a protective stop, with its alarm threshold set by split conformal calibration to a 1% false-alarm budget. It runs live in the humanoid lab.</li>
+        <li><code>breakpoint/fall_predict.py</code>: a learned fall predictor that catches 91% of held-out falls with a 526 ms median lead time (a capture-point rule: 84%, 360 ms), long enough for a protective stop, with its alarm threshold set by split conformal calibration to a 1% false-alarm budget. It runs live in the humanoid lab.</li>
       </ul>
       <h3>Next I’d build</h3>
       <p>Trace each hazard to a requirement and a regression scenario, so a code change that raises a hazard’s measured rate fails CI.</p>

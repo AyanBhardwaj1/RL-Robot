@@ -305,8 +305,14 @@
   fetch("/assets/data/rl.json").then((r) => r.json()).then((d) => {
     const ev = d.evaluation, tb = $("#rl-table tbody");
     // learning curve: the curriculum's average shove scale climbs as the policy learns
-    const hist = d.training || [];
-    if (hist.length > 1) {
+    const hist = (d.training || []).filter((h) => typeof h.shove_scale === "number"); // PPO iterations only
+    const sc0 = (d.other_modes || {}).scratch;
+    // an imitation policy has no PPO curve of its own: show the reward-only run's instead
+    const fromScratch = hist.length <= 1;
+    const curve = !fromScratch ? hist : (sc0 && sc0.curve && sc0.curve.length > 1 ? sc0.curve.map((v) => ({ shove_scale: v })) : []);
+    if (curve.length <= 1) $("#rl-curve").closest("figure").hidden = true;
+    if (curve.length > 1) {
+      const hist = curve; // eslint-disable-line no-shadow
       const W = 640, Hh = 200, pad = 28, xs = (i) => pad + (i / (hist.length - 1)) * (W - 2 * pad);
       const maxY = Math.max(1, ...hist.map((h) => h.shove_scale)), ys = (v) => Hh - pad - (v / maxY) * (Hh - 2 * pad);
       const pts = hist.map((h, i) => `${xs(i).toFixed(1)},${ys(h.shove_scale).toFixed(1)}`).join(" ");
@@ -315,19 +321,25 @@
         + `<text class="lbl" x="${W - pad}" y="${ys(1) - 6}" text-anchor="end">analytic controller's limit</text>`
         + `<polyline class="curve" points="${pts}"></polyline>`
         + `<text class="lbl" x="${pad}" y="${Hh - 8}">iteration 1</text><text class="lbl" x="${W - pad}" y="${Hh - 8}" text-anchor="end">${hist.length}</text>`;
-      $("#rl-curve-cap").textContent = `Shove size the policy keeps up with, averaged over directions, relative to the analytic controller: ${hist[0].shove_scale.toFixed(2)} at the start, ${hist[hist.length - 1].shove_scale.toFixed(2)} after ${hist.length} iterations of ${n0.format(d.episodes_per_iteration || 128)} episodes.`;
+      $("#rl-curve-cap").textContent = `${fromScratch ? "The reward-only (PPO from scratch) run, for comparison: shove size" : "Shove size"} the policy keeps up with, averaged over directions, relative to the analytic controller: ${hist[0].shove_scale.toFixed(2)} at the start, ${hist[hist.length - 1].shove_scale.toFixed(2)} after ${hist.length} iterations of ${n0.format(d.episodes_per_iteration || 128)} episodes.`;
     }
     const td = (txt, cls) => { const c = document.createElement("td"); c.textContent = txt; if (cls) c.className = cls; return c; };
     const MODE = { residual: ["a correction to the capture-point footstep", "Learned residual (RL)"],
       scratch: ["the whole footstep, from scratch: it never sees the analytic step", "Learned from scratch (RL)"],
       hip: ["the torso swing on top of analytic stepping", "Learned hip strategy (RL)"] }[ev.mode || "residual"];
+    if (d.method === "imitation") { // the same scratch-mode network, trained by imitating the analytic controller
+      const rounds = (d.training || []).filter((h) => "round" in h).length - 1;
+      MODE[0] = `the whole footstep without ever seeing the analytic one, trained first by imitating the analytic controller (behaviour cloning, then ${rounds} DAgger rounds)${hist.length ? ` and then by reward (${hist.length} PPO iterations)` : ""}`;
+      MODE[1] = `Learned by imitation${hist.length ? " + PPO" : ""}`;
+    }
     $("#rl-mode").textContent = `The published policy learns ${MODE[0]}.`;
     const rows = [["Capture point (analytic)", "analytic"], [MODE[1], "learned"]];
     if (ev.envelope.in_place) rows.unshift(["Stepping in place (before learning)", "in_place"]);
     if (ev.envelope.no_hip) rows.unshift(["No hip strategy", "no_hip"]);
-    const im = (d.other_modes || {}).imitation;
-    const envs = { ...ev.envelope, ...(im ? { imitation: im.envelope } : {}) };
-    if (im) rows.push(["Learned by imitation (cloning + DAgger)", "imitation"]);
+    const om = d.other_modes || {}, im = om.imitation, sc = om.scratch;
+    const envs = { ...ev.envelope, ...(im ? { imitation: im.envelope } : {}), ...(sc ? { scratch: sc.envelope } : {}) };
+    if (sc) rows.push(["Learned from scratch by reward alone (PPO)", "scratch"]);
+    if (im) rows.push([`Learned by imitation (cloning + DAgger${im.finetune_iterations ? ", then PPO" : ""})`, "imitation"]);
     for (const [label, key] of rows) {
       const e = envs[key], tr = document.createElement("tr");
       tr.append(td(label), ...["front", "front-left", "left", "rear"].map((k) => td(n0.format(e[k]), "num")));
@@ -337,7 +349,9 @@
     const shifts = (n) => `${n} shift${n === 1 ? "" : "s"}`;
     const p = (v) => (v < 0.001 ? "< 0.001" : `= ${v}`);
     $("#rl-note").textContent = `Jobs, ${j.trials_per_job} paired shifts each: the learned policy saves ${shifts(j.fixed)} the analytic controller lost and loses ${shifts(j.broken)} it saved (sign test p ${p(j.p_value)}).`
-      + (im ? ` The same network trained by imitating the analytic controller instead of by reward: saves ${shifts(im.jobs_fixed)}, loses ${shifts(im.jobs_broken)} (p ${p(im.p_value)}), from ${n0.format(im.samples)} labelled states.` : "");
+      + (im && d.method === "imitation" && im.finetune_iterations ? ` Fine-tuned afterwards by PPO (${im.finetune_iterations} iterations), its front limit falls from ${n0.format(ev.envelope.learned.front)} to ${n0.format(im.envelope.front)} N·s and on jobs it saves ${shifts(im.jobs_fixed)} and loses ${shifts(im.jobs_broken)} (p ${p(im.p_value)}): reward fine-tuning made a good imitation worse.` : "")
+      + (im && d.method !== "imitation" ? ` The same network trained by imitating the analytic controller instead of by reward: saves ${shifts(im.jobs_fixed)}, loses ${shifts(im.jobs_broken)} (p ${p(im.p_value)}), from ${n0.format(im.samples)} labelled states.` : "")
+      + (sc ? ` Trained by reward alone from stepping in place, it saves ${shifts(sc.jobs_fixed)} and loses ${shifts(sc.jobs_broken)} (p ${p(sc.p_value)}).` : "");
     const at = ev.attack, ta = $("#rl-attack tbody");
     if (at) {
       at.rows.forEach((r) => {
@@ -353,6 +367,20 @@
       const a = sh.attack.adversarial, e = sh.envelope;
       $("#rl-shield").textContent = `A monitor compares each learned footstep with the analytic capture-point step the robot computes anyway, and hands control to the analytic step when they differ by more than ${Math.round(sh.tolerance_m * 100)} cm (the Simplex architecture). Behind it the learned policy chooses ${pct.format(sh.authority)} of footsteps on job shifts; the envelope is ${n0.format(e.front)} N·s front and ${n0.format(e.left)} N·s side; on jobs it saves ${shifts(sh.jobs.fixed)} and loses ${shifts(sh.jobs.broken)} against the analytic controller; and a ±${Math.round(sh.attack.eps * 100)} cm adversarial error leaves ${n0.format(a.front)} / ${n0.format(a.left)} N·s.`;
       $("#rl-shield").hidden = $("#rl-shield-title").hidden = false;
+    }
+    if (ev.ood) { // the same controllers as one condition leaves the domain-randomisation range
+      const to = $("#rl-ood tbody"), AX = { payload_kg: (v) => `Payload ${n0.format(v)} kg`, friction: (v) => `Friction ${v}` };
+      const fs = (e) => `${n0.format(e.front)} / ${n0.format(e.left)}`;
+      for (const [axis, list] of Object.entries(ev.ood)) {
+        list.forEach((r) => {
+          const tr = document.createElement("tr");
+          const bad = (e) => (e.front < 0.9 * r.analytic.front || e.left < 0.9 * r.analytic.left ? " bad" : "");
+          tr.append(td(`${(AX[axis] || ((v) => `${axis} ${v}`))(r.value)}${r.in_training_range ? "" : " (outside)"}`),
+            td(fs(r.analytic), "num"), td(fs(r.learned), "num" + bad(r.learned)), td(fs(r.shielded), "num" + bad(r.shielded)));
+          to.appendChild(tr);
+        });
+      }
+      $("#rl-ood").hidden = $("#rl-ood-title").hidden = $("#rl-ood-note").hidden = false;
     }
   }).catch(() => { $("#rl-table tbody").innerHTML = "<tr><td colspan=5>Run python -m breakpoint humanoid-rl to train and audit the policy.</td></tr>"; $("#rl-attack").hidden = true; });
 

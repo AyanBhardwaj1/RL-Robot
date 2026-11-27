@@ -27,7 +27,7 @@ validated physics scenario and runs a quadruped through it in MuJoCo. It then:
   keeps 67 (`breakpoint chunking`, with sources in `docs/research/`).
 - Paired design levers with a sign test: a 15% faster swing saves 25 of 750 sampled shifts and loses
   none; 25% more ankle torque saves none.
-- Eight independent code reviews, 62 findings fixed with regression tests, several of which made the
+- Nine independent code reviews, 70 findings fixed (bugs with regression tests), several of which made the
   results less flattering. They are written up below.
 
 ![playground](docs/playground.png)
@@ -60,19 +60,25 @@ and the browser lab at `/humanoid`):
   steps up to 15 cm. It holds 95 N·s from the front and 91 from the side, and in this model it finishes
   every job except home-care routes with stairs over 15 cm. A two-wheeled self-balancing design is not
   modelled: it would need its own pendulum-on-wheels controller, not a static footprint.
-- **Reinforcement learning** (`python -m breakpoint humanoid-rl --mode residual|scratch|hip`). PPO in numpy
-  with an asymmetric actor-critic (the critic also sees payload, friction, lag and the shove), job-profile
-  domain randomisation and a per-direction adversarial curriculum; the PPO gradient is checked against finite
-  differences, and every learned policy is audited against the analytic controller on the same shifts.
-  - *Residual* (correct the capture-point footstep): learns 1–2.5 cm corrections that flip none of 750 job
-    shifts. Not a failure to learn: every side-shove step already lands at the 40 cm lateral-reach limit,
-    so no footstep decision can do better.
-  - *Hip strategy* (pendulum plus flywheel: a torso swing shifts the centroidal moment pivot): the analytic
-    rule lifts the envelope 5–11%; a learned hip policy matches it and adds about 5% on the diagonals.
-  - *From scratch* (no analytic step): starting from stepping in place, it learned to step forward after a
-    shove from behind (25 → 87 N·s, 95% of the analytic controller) but not sideways or backwards yet, and
-    a 2 cm adversarial observation error cuts its front limit from 43 to 25 N·s. Two curriculum lessons
-    (shared scales and low floors both starve hard directions) are in `docs/research/`.
+- **Learning to step** (`python -m breakpoint humanoid-rl --mode imitate|scratch|residual|hip`). PPO in
+  numpy with an asymmetric actor-critic (the critic also sees payload, friction, lag and the shove), job-profile
+  domain randomisation and a per-direction adversarial curriculum (PPO gradient checked against finite
+  differences); and imitation learning, behaviour cloning plus DAgger from the analytic controller. Every
+  learned policy is audited against the analytic controller on the same 750 job shifts:
+  - *Imitation* (published, live in the lab): behaviour cloning + 4 DAgger rounds (6,048 labelled states)
+    matches the expert's envelope (92 / 63 / 44 N·s) and loses 2 shifts, not significant (p = 0.5). Cloning
+    without DAgger collapses front and rear to stepping in place (25 N·s); PPO fine-tuning afterwards made it
+    worse (front 92 → 64). A 16-unit network (482 parameters) is nearly as good.
+  - *Reward alone* (from scratch): 32,000 episodes of PPO did not learn to step (loses 69 shifts); an earlier
+    run that seemed to learn was trained with a bug an independent review found, and is withdrawn.
+  - *Runtime assurance*: a learned stepper loses its front limit (92 → 25 N·s) to a 2 cm adversarial
+    observation error. A Simplex-style shield, falling back to the analytic step when the two disagree by
+    over 10 cm, keeps the learned policy in charge of 94% of footsteps and holds 92 N·s under the same attack.
+  - *Out of distribution*: past the training range (40 kg, friction 0.2) the imitation tracks the analytic
+    controller within 4%; the reward-only policy falls with a 40 kg load and no shove at all.
+  - *Residual* (correct the capture-point footstep): nothing to win, since every side-shove step is already
+    at the 40 cm reach limit. *Hip strategy* (a torso swing shifts the centroidal moment pivot): the analytic
+    rule lifts the envelope 4–10%; a learned hip policy matches it and adds about 5% on the diagonals.
 - **Fall prediction** (`python -m breakpoint fall-predict`, and live in the lab). A logistic predictor on
   simulated recoveries catches 91% of held-out falls with a 526 ms median lead time, against 84% and 360 ms
   for a capture-point rule, with its alarm threshold fixed in advance by split conformal calibration so false
@@ -110,6 +116,12 @@ and the browser lab at `/humanoid`):
   shoves with no latency at all, and that Python rounded latency differently from the JavaScript and C++
   ports. All three ports were fixed together, each finding has a regression test, and the ports now agree
   on time-to-rest as well as outcome. The job odds above are the honest, less flattering result.
+- **A learning result withdrawn.** A review of the learning code found that the slip-explaining rerun
+  (below) called the training policy a second time, so PPO batches held decisions from a different world:
+  in 300 episodes, 160 had more than the 3 decisions one run allows. With that fixed, the from-scratch PPO
+  policy that had seemed to learn forward stepping no longer learns at all, so the claim was withdrawn and
+  imitation learning replaced it. The same review found the hip swing could exceed the friction cone on
+  slippery floors; it is now capped in all three ports.
 - **Blaming the right cause.** A falling robot's foot always slips in the end, so "slipped" used to be the
   most common failure. The controller now respects the friction cone (it pulls the centre of pressure
   toward the centre of mass, as a balance QP would), and a failure counts as a slip only if the same shove
@@ -234,7 +246,7 @@ python -m breakpoint design                        # which spec change buys the 
 python -m breakpoint hazards                       # hazard log with measured frequencies
 python -m breakpoint episodes --demo 200           # tag teleop demonstrations: clean, lag, near-fall, fall
 python -m breakpoint chunking                      # what open-loop action chunks cost in push recovery
-python -m breakpoint humanoid-rl --mode scratch    # learn stepping by RL, then audit it against the analytic controller
+python -m breakpoint humanoid-rl --mode imitate    # learn stepping by imitation (cloning + DAgger), then audit it
 python -m breakpoint fall-predict                  # how early a fall can be predicted, at a fixed false-alarm rate
 python -m breakpoint fleet --demo "tote handling"  # fit a site profile from shift telemetry, re-run odds
 python -m breakpoint quantize --policy runs/v2field/policy_v2field.npz --gated   # INT8 with a robustness check

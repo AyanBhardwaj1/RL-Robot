@@ -135,7 +135,7 @@ def main(out: Path | None = None, replays: bool = True) -> int:
     if rl_eval.is_file():  # the published policy's audit, plus summaries of the other learned controllers
         rl = json.loads(rl_eval.read_text())
         others = rl.setdefault("other_modes", {})
-        for name, folder in (("imitation", "rl_imitate"), ("hip", "rl_hip")):
+        for name, folder in (("scratch", "rl_scratch"), ("imitation", "rl_imitate"), ("hip", "rl_hip")):
             f = ROOT / "runs" / "humanoid" / folder / "evaluation.json"
             if f.is_file():
                 e = json.loads(f.read_text())
@@ -143,7 +143,8 @@ def main(out: Path | None = None, replays: bool = True) -> int:
                 others[name] = {"envelope": ev["envelope"]["learned"], "jobs_fixed": ev["jobs"]["fixed"],
                                 "jobs_broken": ev["jobs"]["broken"], "p_value": ev["jobs"]["p_value"],
                                 "samples": max((h.get("samples", 0) for h in hist), default=0),
-                                "finetune_iterations": sum("iteration" in h for h in hist)}
+                                "finetune_iterations": sum("iteration" in h for h in hist),
+                                "curve": [h["shove_scale"] for h in hist if "shove_scale" in h]}
         (data / "rl.json").write_text(json.dumps(rl, indent=1))
     levers = ROOT / "runs" / "humanoid" / "levers.json"
     if levers.is_file():
