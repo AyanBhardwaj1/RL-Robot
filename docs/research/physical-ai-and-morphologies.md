@@ -88,7 +88,9 @@ from a network that steps in place (25 N·s front and rear, 36–37 sideways: th
 
 **By reward alone, PPO did not learn to step.** After 250 iterations x 128 episodes (32,000 shoves) the
 from-scratch policy is still at stepping-in-place levels in every direction and loses 69 of 750 job shifts
-the analytic controller saves (p < 0.001). Out of its training range it is worse than useless: with a
+the analytic controller saves (p < 0.001). A second run with a dense reward as well (after each touchdown, a
+penalty for how far the capture point ended up from the new foot) did no better: still stepping in place,
+72 shifts lost. Out of its training range it is worse than useless: with a
 40 kg payload it falls with no shove at all, because the load moves the capture point outside the foot
 and the policy steps the wrong way. An earlier from-scratch run that seemed to learn forward stepping
 (25 → 87 N·s on shoves from behind) was trained with a bug an independent review found: when the foot
@@ -109,6 +111,7 @@ act, labels the states it reaches with what the expert would do there, and refit
 |---|---|---|---|---|
 | Stepping in place (start) | 25 | 36 | 37 | – |
 | PPO, reward only (32,000 episodes) | 25 | 36–40 | 37 | 0 / 69 |
+| PPO, plus dense touchdown reward (32,000 episodes) | 25 | 36 | 37 | 0 / 72 |
 | Behaviour cloning only | 25 | 63 | 44 | 0 / 16 |
 | Behaviour cloning + DAgger (published) | 92 | 63 | 44 | 0 / 2 (p = 0.5) |
 | ... then PPO fine-tuning (120 iterations) | 64 | 63 | 44 | 2 / 5 (p = 0.45) |

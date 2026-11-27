@@ -69,8 +69,9 @@ and the browser lab at `/humanoid`):
     matches the expert's envelope (92 / 63 / 44 N·s) and loses 2 shifts, not significant (p = 0.5). Cloning
     without DAgger collapses front and rear to stepping in place (25 N·s); PPO fine-tuning afterwards made it
     worse (front 92 → 64). A 32-unit network (1,474 parameters) does exactly as well; 8 units lose the front.
-  - *Reward alone* (from scratch): 32,000 episodes of PPO did not learn to step (loses 69 shifts); an earlier
-    run that seemed to learn was trained with a bug an independent review found, and is withdrawn.
+  - *Reward alone* (from scratch): 32,000 episodes of PPO did not learn to step (loses 69 shifts; 72 with a
+    dense touchdown reward added); an earlier run that seemed to learn was trained with a bug an independent
+    review found, and is withdrawn.
   - *Runtime assurance*: a learned stepper loses its front limit (92 → 25 N·s) to a 2 cm adversarial
     observation error. A Simplex-style shield, falling back to the analytic step when the two disagree by
     over 10 cm, keeps the learned policy in charge of 94% of footsteps and holds 92 N·s under the same attack.
