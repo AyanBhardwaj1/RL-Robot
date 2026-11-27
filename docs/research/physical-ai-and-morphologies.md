@@ -301,13 +301,20 @@ point at 57 N·s on the diagonal), while 30 kg fell back from 125 to 69 N·s:
 | Round 1: its hole and heavy loads targeted | front 38–39 | 118 / 125 / 83 | 1 / 3 |
 | Round 2: the new hole and heavy loads | diagonal 57 | 118 / 69 / 83 | 1 / 4 |
 | Round 3: all three holes so far, accumulated, and heavy loads | front 25.5–29.5; rear 41.5–43.5, 85.5–86 | 116 / 69 / 83 | 1 / 0 |
+| Round 4: all holes from rounds 0–3, accumulated, and heavy loads | none | 122 / 134 / 90 | 1 / 1 |
 
 Rounds 1 and 2 retrain from scratch and aim only at the latest audit's holes, so earlier fixes are not
 protected. Round 3 accumulates every hole found so far (as the quadruped lab's regression suite does): all
 three are closed, it loses no job shift, and it matches the analytic controller under a 10% estimate error
-(90 / 62 / 46 N·s), but three new holes appear and 30 kg stays weak. Accumulating helps; three rounds are not
-a fixed point. As it stands, audit-driven training here is whack-a-mole, and only a full re-audit after every
-round shows which mole came back up.
+(90 / 62 / 46 N·s), but three new holes appear and 30 kg stays weak. Round 4, accumulating the holes from
+all four audits, is the first policy of the session that passes every check here at once: no holes in any
+direction, a clean first fall equal to the analytic controller's (94 / 66 / 46 N·s), within 2 N·s of the
+expert at 20 and 30 kg (122 of 122, 134 of 136), as robust as the analytic controller to a 10% estimate error
+(94 / 62 / 46) and far more robust than the published policy to ±2 cm estimate noise (74 / 62 / 46 against
+22 / 38 / 34), with 1 shift saved and 1 lost. What it does not fix: a 40 kg load, outside the training
+range (90 of 148), and the 2 cm input attack (it was not adversarially trained). So the loop does converge
+when failures accumulate, here in four rounds on one seed; it is the next candidate for the published
+stepper, after a review and more seeds. Only a full re-audit after every round showed which mole came back up.
 **Under estimate errors the learned stepper is the fragile one**: a 10% underestimate or 2 cm of noise takes
 its first fall from 78 to around 20 N·s, while the analytic controller barely moves. **Here the shield
 helps**: falling back to the analytic step restores most of the 10% case (90 / 58 / 38) and some of the
@@ -378,8 +385,8 @@ is enough for a protective stop or a controlled-fall behaviour (hazard H1/H6's m
 
 - Retrain the learned stepper on the delayed, estimated state the analytic controller sees (it now reads
   the true current centre-of-mass state), then repeat every learned-versus-analytic comparison.
-- Keep iterating accumulated, audit-driven DAgger rounds to a fixed point (three rounds were not enough),
-  and protect earlier fixes by fine-tuning rather than retraining from scratch each round.
+- Repeat the accumulated, audit-driven DAgger loop on more seeds (it converged in four rounds on one), add
+  adversarial training and loads past 25 kg to it, and publish the result after review.
 - Search for holes faster than a 0.5 N·s brute-force scan (a falsification search), since neither bisection
   nor a coarse grid can certify a non-monotonic success set.
 - A pendulum-on-wheels model for two-wheeled self-balancing robots.

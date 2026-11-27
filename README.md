@@ -86,8 +86,10 @@ and the browser lab at `/humanoid`):
     and the re-run audit showed it reopened the 20 kg payload weakness. Targeting both (`--focus-mix`) gave
     no holes, no lost shifts and analytic-level robustness to a 10% estimate error, but a new gap at 30 kg;
     on another seed two rounds of it each closed one hole and opened another, and a third round aimed at
-    every hole found so far closed them all and lost no job shift but opened three new ones. Whack-a-mole,
-    caught only because the whole audit re-runs every time.
+    every hole found so far closed them all and lost no job shift but opened three new ones. A fourth
+    accumulated round converged: no holes, the expert's first fall (94 / 66 / 46 N·s), within 2 N·s of it at
+    20 and 30 kg, as robust as the analytic controller to a 10% estimate error, and 1 shift saved / 1 lost.
+    Only a full re-audit after every round showed which mole came back up.
   - *What the job audit misses*: three seeds of the published recipe agree on envelope and job odds, but two
     of them keep only 79–80 of the expert's 122 N·s front with a 20 kg load, inside the training range; the
     750 sampled shifts rarely pair a heavy load with a near-limit front shove, the payload sweep caught it.
