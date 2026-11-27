@@ -300,11 +300,14 @@ point at 57 N·s on the diagonal), while 30 kg fell back from 125 to 69 N·s:
 | Plain DAgger | front 55–64.5 | 80 / 93 / 148 | 1 / 2 |
 | Round 1: its hole and heavy loads targeted | front 38–39 | 118 / 125 / 83 | 1 / 3 |
 | Round 2: the new hole and heavy loads | diagonal 57 | 118 / 69 / 83 | 1 / 4 |
+| Round 3: all three holes so far, accumulated, and heavy loads | front 25.5–29.5; rear 41.5–43.5, 85.5–86 | 116 / 69 / 83 | 1 / 0 |
 
-Each round retrains from scratch and aims only at the latest audit's holes, so earlier fixes are not
-protected; accumulating every failure found so far into the targeted set (as the quadruped lab's regression
-suite does) is the obvious next step. As it stands, audit-driven training here is whack-a-mole, and only a
-full re-audit after every round shows which mole came back up.
+Rounds 1 and 2 retrain from scratch and aim only at the latest audit's holes, so earlier fixes are not
+protected. Round 3 accumulates every hole found so far (as the quadruped lab's regression suite does): all
+three are closed, it loses no job shift, and it matches the analytic controller under a 10% estimate error
+(90 / 62 / 46 N·s), but three new holes appear and 30 kg stays weak. Accumulating helps; three rounds are not
+a fixed point. As it stands, audit-driven training here is whack-a-mole, and only a full re-audit after every
+round shows which mole came back up.
 **Under estimate errors the learned stepper is the fragile one**: a 10% underestimate or 2 cm of noise takes
 its first fall from 78 to around 20 N·s, while the analytic controller barely moves. **Here the shield
 helps**: falling back to the analytic step restores most of the 10% case (90 / 58 / 38) and some of the
@@ -375,8 +378,8 @@ is enough for a protective stop or a controlled-fall behaviour (hazard H1/H6's m
 
 - Retrain the learned stepper on the delayed, estimated state the analytic controller sees (it now reads
   the true current centre-of-mass state), then repeat every learned-versus-analytic comparison.
-- Accumulate every hole and weak spot found so far into the targeted DAgger data (a regression suite for
-  imitation), and iterate to a fixed point instead of chasing the latest audit.
+- Keep iterating accumulated, audit-driven DAgger rounds to a fixed point (three rounds were not enough),
+  and protect earlier fixes by fine-tuning rather than retraining from scratch each round.
 - Search for holes faster than a 0.5 N·s brute-force scan (a falsification search), since neither bisection
   nor a coarse grid can certify a non-monotonic success set.
 - A pendulum-on-wheels model for two-wheeled self-balancing robots.
