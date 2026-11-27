@@ -458,7 +458,7 @@ def cmd_humanoid_rl(a: argparse.Namespace) -> int:
             found = json.loads(Path(a.focus_holes).read_text())["evaluation"]["holes"]
             holes = {d: h["holes"] for d, h in found.items() if h["holes"]}
         policy, history = imitate(episodes=a.episodes * 8, dagger_rounds=a.dagger, seed=a.seed, adv_eps=a.adv_eps,
-                                  hidden=a.hidden, focus=a.focus, holes=holes)
+                                  hidden=a.hidden, focus=a.focus, holes=holes, focus_mix=a.focus_mix)
         if a.finetune:  # then PPO on reward, from the cloned policy, with little exploration noise
             print(f"PPO fine-tuning for {a.finetune} iterations")
             policy.log_std[:] = -1.6
@@ -670,6 +670,8 @@ def main(argv: list[str] | None = None) -> int:
     hr.add_argument("--history", help="with --policy: the training history JSON to publish alongside the audit")
     hr.add_argument("--hidden", type=int, default=64, help="--mode imitate: hidden units per layer")
     hr.add_argument("--focus-holes", help="--mode imitate with --focus: aim at the holes in this evaluation.json")
+    hr.add_argument("--focus-mix", action="store_true",
+                    help="with --focus-holes: split the focused share between the holes and heavy-load shoves")
     hr.add_argument("--focus", type=float, default=0.0,
                     help="--mode imitate: share of each DAgger round aimed at heavy-load front/rear shoves")
     hr.add_argument("--touchdown-cost", type=float, default=0.0,

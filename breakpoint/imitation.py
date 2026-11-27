@@ -109,7 +109,8 @@ def perturbed(policy: StepPolicy, xs: np.ndarray, eps: float, rng: np.random.Gen
 
 
 def train(episodes: int = 600, dagger_rounds: int = 3, seed: int = 0, robot: Humanoid = Humanoid(), log=print,
-          hidden: int = 64, adv_eps: float = 0.0, focus: float = 0.0, holes: dict | None = None) -> tuple:
+          hidden: int = 64, adv_eps: float = 0.0, focus: float = 0.0, holes: dict | None = None,
+          focus_mix: bool = False) -> tuple:
     rng = np.random.default_rng(seed)
     policy = StepPolicy(seed=seed, hidden=hidden, mode="scratch")
     xs, ys = collect(None, _shoves(rng, episodes, robot), robot)
@@ -117,7 +118,10 @@ def train(episodes: int = 600, dagger_rounds: int = 3, seed: int = 0, robot: Hum
     log(f"  behaviour cloning: {len(xs)} expert states, mse {history[-1]['mse']:.4f}")
     for r in range(1, dagger_rounds + 1):
         n_focus = int(episodes // 2 * focus)  # audit-driven: part of each round aimed at the weak spot
-        aim = _hole_shoves(rng, n_focus, holes) if holes else _focus_shoves(rng, n_focus, robot)
+        if holes and focus_mix:  # both weak spots: half at the holes, half at heavy loads
+            aim = _hole_shoves(rng, n_focus // 2, holes) + _focus_shoves(rng, n_focus - n_focus // 2, robot)
+        else:
+            aim = _hole_shoves(rng, n_focus, holes) if holes else _focus_shoves(rng, n_focus, robot)
         shoves = _shoves(rng, episodes // 2 - n_focus, robot) + aim
         nx, ny = collect(policy, shoves, robot)  # the policy acts; the expert labels
         xs, ys = np.concatenate([xs, nx]), np.concatenate([ys, ny])
