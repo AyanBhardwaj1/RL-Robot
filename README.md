@@ -76,7 +76,10 @@ and the browser lab at `/humanoid`):
     25 / 54 / 37 N·s. A Simplex-style runtime shield (fall back to the analytic step past 10 cm) keeps the
     learned policy in charge of 97% of footsteps and restores the front (91) but not the side (37);
     adversarial training inside DAgger restores the side but costs the clean rear limit (91 → 49); both
-    together hold 92 / 60 / 44 under attack.
+    together hold 92 / 60 / 44 under attack. Corrupting the shared state estimate instead (fair to every
+    controller) reverses it: an estimator that underestimates the fall by 20% topples the analytic controller
+    at 5 N·s while the learned stepper holds 66, and the shield, trusting the corrupted reference, drags the
+    learned stepper down to 5. A shield is only as good as the estimate behind it.
   - *Out of distribution*: inside the training range, 8- to 64-unit networks look alike; with a 40 kg load
     (training stopped at 25 kg) the published one holds 146 of the expert's 148 N·s front and the others
     83–108. The reward-only policy falls with a 40 kg load and no shove at all.

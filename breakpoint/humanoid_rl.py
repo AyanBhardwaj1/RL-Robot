@@ -364,6 +364,7 @@ def evaluate(policy: StepPolicy, trials: int = 150, robot: Humanoid = Humanoid()
         out["attack"] = observation_attack(policy, robot=robot)
         out["shield"] = shield_report(policy, robot=robot, trials=trials)
         out["ood"] = ood_sweep(policy, robot=robot)
+        out["estimate"] = estimate_attack(policy, robot=robot)
     return out
 
 
@@ -403,6 +404,11 @@ def to_text(ev: dict) -> str:
             for r in rows:
                 cell = " | ".join(f"{r[k]['front']:4.0f} / {r[k]['left']:3.0f}" for k in ("analytic", "learned", "shielded"))
                 lines.append(f"    {axis:11s} {r['value']:5.1f}{' ' if r['in_training_range'] else '*'}  {cell}")
+    if "estimate" in ev:
+        lines += ["", "  errors in the shared state estimate (front / diagonal / side N·s): analytic | learned | shielded"]
+        for r in ev["estimate"]["rows"]:
+            what = f"underestimate {r['size']:.0%}" if r["kind"] == "underestimate" else f"noise ±{r['size'] * 100:.0f} cm"
+            lines.append(f"    {what:18s} " + " | ".join(fdl(r[k]) for k in ("analytic", "learned", "shielded")))
     return "\n".join(lines)
 
 
@@ -572,3 +578,33 @@ def footstep_basin(direction: str, fraction: float, robot: Humanoid = Humanoid()
     pts = [np.array([x, y]) for x in g for y in g if math.hypot(x, y) <= robot.max_step]
     ok = sum(recover(imp, deg, robot, stepper=lambda o, v=v: v - o[8:10], explain_slip=False).recovered for v in pts)
     return {"direction": direction, "impulse": imp, "footsteps": len(pts), "saving": int(ok), "share": ok / len(pts)}
+
+
+# ---------------------------------------------------------------------------------------------------------
+# A fair head-to-head: corrupt the state estimate itself (the capture point the robot believes in), which the
+# analytic controller, the learned stepper and the shield's reference all read. Two kinds of error:
+#   * "underestimate": the estimator reports the capture point a fraction k closer to the support foot than
+#     it is (it underestimates how far the robot is falling), so every controller under-steps; zero at rest;
+#   * "noise": uniform random error of +-eps metres on each axis, fresh every 2 ms tick.
+
+def estimate_attack(policy: StepPolicy, fractions=(0.1, 0.2), noise=(0.02, 0.05),
+                    directions=("front", "front-left", "left"), robot: Humanoid = Humanoid(), iters: int = 10,
+                    tol: float = SHIELD_TOL, seed: int = 0) -> dict:
+    det = policy.deterministic()
+    ctrl = {"analytic": {}, "learned": {"stepper": det}, "shielded": {"stepper": shielded(det, tol, robot=robot)}}
+
+    def envelope(make_err, kw):
+        def ok(j, d):
+            return recover(j, DIRECTIONS[d], robot, explain_slip=False, estimate_error=make_err(), **kw).recovered
+        return {d: _bisect(lambda j, d=d: ok(j, d), 200.0, iters) for d in directions}
+
+    rows = []
+    for k in fractions:
+        rows.append({"kind": "underestimate", "size": k,
+                     **{name: envelope(lambda k=k: (lambda dv: -k * dv), kw) for name, kw in ctrl.items()}})
+    for e in noise:
+        def make(e=e):
+            rng = np.random.default_rng(seed)
+            return lambda _dv: rng.uniform(-e, e, size=2)
+        rows.append({"kind": "noise", "size": e, **{name: envelope(make, kw) for name, kw in ctrl.items()}})
+    return {"rows": rows}

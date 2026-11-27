@@ -199,6 +199,32 @@ within its 10 cm). Together, hardened policy plus shield, they hold the analytic
 side under attack, at the price of the clean rear limit. And the shield's guarantee assumes its own reference, the
 analytic step, is computed from an estimate the attacker cannot reach.
 
+### A fair test: corrupt the estimate every controller reads
+
+The attack above corrupts only the network's inputs. A real sensor or estimator fault corrupts the state
+estimate that every controller reads, the shield's reference included. `estimate_attack` does that inside
+the simulation: either the estimator underestimates how far the robot is falling (it reports the capture
+point a fraction closer to the support foot than it is; zero at rest), or it adds fresh random noise each
+2 ms tick. Breaking points, front / diagonal / side N·s:
+
+| Error in the shared estimate | Analytic | Learned (published) | Learned, shielded | Adversarially trained |
+|---|---|---|---|---|
+| none | 92 / 63 / 44 | 92 / 62 / 44 | 92 / 62 / 44 | 82 / 62 / 44 |
+| underestimates the fall by 10% | 87 / 60 / 42 | 89 / 60 / 34 | 89 / 60 / 34 | 90 / 61 / 44 |
+| underestimates the fall by 20% | 5 / 5 / 4 | 66 / 52 / 4 | 5 / 52 / 4 | 64 / 50 / 4 |
+| random noise ±2 cm | 92 / 56 / 44 | 68 / 38 / 32 | 68 / 46 / 34 | 90 / 58 / 32 |
+| random noise ±5 cm | 13 / 17 / 25 | 12 / 17 / 25 | 12 / 17 / 25 | 12 / 17 / 25 |
+
+Two results reverse the earlier picture. **A biased estimator breaks the analytic controller first.** If the
+capture point is reported 20% short, ankle balance chases a point short of where the robot is falling,
+which is unstable, and every analytic step lands short: the robot falls from a 5 N·s nudge. The learned
+stepper also reads the centre of mass position and velocity directly, so it still steps far enough for
+66 N·s from the front. **The shield then becomes a liability**: its reference is the corrupted analytic step,
+so it overrides the network's good step and the front limit falls from 66 to 5. A shield is only as
+trustworthy as the estimate behind it. Under random noise the ordering flips back: the analytic controller
+shrugs off ±2 cm, the published network does not (68 / 38 / 32), and the adversarially trained network
+mostly does (90 / 58 / 32), so hardening against a worst-case input error carried over to plain noise.
+
 ### Giving the policy something to learn: the hip strategy
 
 Real humanoids also balance by swinging the torso: a hip torque shifts the centroidal moment pivot (where

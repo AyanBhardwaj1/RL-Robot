@@ -346,6 +346,86 @@
      }
     }
    ]
+  },
+  "estimate": {
+   "rows": [
+    {
+     "kind": "underestimate",
+     "size": 0.1,
+     "analytic": {
+      "front": 87.3,
+      "front-left": 59.57,
+      "left": 41.99
+     },
+     "learned": {
+      "front": 89.84,
+      "front-left": 61.33,
+      "left": 43.75
+     },
+     "shielded": {
+      "front": 89.84,
+      "front-left": 61.33,
+      "left": 43.75
+     }
+    },
+    {
+     "kind": "underestimate",
+     "size": 0.2,
+     "analytic": {
+      "front": 4.69,
+      "front-left": 5.47,
+      "left": 4.1
+     },
+     "learned": {
+      "front": 64.26,
+      "front-left": 50.2,
+      "left": 4.1
+     },
+     "shielded": {
+      "front": 4.69,
+      "front-left": 42.77,
+      "left": 4.1
+     }
+    },
+    {
+     "kind": "noise",
+     "size": 0.02,
+     "analytic": {
+      "front": 91.99,
+      "front-left": 56.05,
+      "left": 43.95
+     },
+     "learned": {
+      "front": 89.84,
+      "front-left": 57.62,
+      "left": 32.23
+     },
+     "shielded": {
+      "front": 91.99,
+      "front-left": 57.62,
+      "left": 32.23
+     }
+    },
+    {
+     "kind": "noise",
+     "size": 0.05,
+     "analytic": {
+      "front": 13.28,
+      "front-left": 17.38,
+      "left": 24.8
+     },
+     "learned": {
+      "front": 12.11,
+      "front-left": 16.99,
+      "left": 24.8
+     },
+     "shielded": {
+      "front": 12.7,
+      "front-left": 16.99,
+      "left": 24.8
+     }
+    }
+   ]
   }
  },
  "training": [

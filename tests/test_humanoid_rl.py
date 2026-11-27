@@ -210,3 +210,18 @@ def test_fine_tuning_can_keep_the_input_normalisation_fixed():
     mean, count = pol.obs_norm.mean.copy(), pol.obs_norm.count
     train(RLConfig(iterations=1, episodes_per_iter=4, mode="scratch", freeze_obs_norm=True), policy=pol, log=lambda *_: None)
     assert pol.obs_norm.count == count and np.array_equal(pol.obs_norm.mean, mean)
+
+
+def test_estimate_errors_hit_every_controller_alike_when_the_policy_adds_nothing():
+    from breakpoint.humanoid import DIRECTIONS, breaking_point, recover
+    from breakpoint.humanoid_rl import StepPolicy, estimate_attack
+
+    pol = StepPolicy(seed=0)
+    for layer in pol.actor.W:
+        layer[:] = 0.0
+    r = estimate_attack(pol, fractions=(0.1,), noise=(0.02,), directions=("front",), iters=6)
+    for row in r["rows"]:
+        assert row["analytic"] == row["learned"] == row["shielded"]
+    assert r["rows"][0]["analytic"]["front"] < breaking_point(DIRECTIONS["front"])  # underestimating costs
+    # and a zero error is no error
+    assert recover(50, 180, estimate_error=lambda d: np.zeros(2)).steps == recover(50, 180).steps

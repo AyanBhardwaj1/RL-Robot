@@ -374,6 +374,18 @@
       $("#rl-shield").textContent = `A monitor compares each learned footstep with the analytic capture-point step the robot computes anyway, and hands control to the analytic step when they differ by more than ${Math.round(sh.tolerance_m * 100)} cm (the Simplex architecture). Behind it the learned policy chooses ${pct.format(sh.authority)} of footsteps on job shifts; the envelope is ${fdl(e)} (front / diagonal / side); on jobs it saves ${shifts(sh.jobs.fixed)} and loses ${shifts(sh.jobs.broken)} against the analytic controller; and a ±${Math.round(sh.attack.eps * 100)} cm adversarial error in the network's inputs leaves ${fdl(a)}, against ${fdl(at.analytic)} for the analytic controller. The shield bounds how far an attacker can move a footstep (the tolerance), not what that costs: where ${Math.round(sh.tolerance_m * 100)} cm matters, it still costs. Its guarantee also assumes the analytic reference itself is not corrupted.`;
       $("#rl-shield").hidden = $("#rl-shield-title").hidden = $("#rl-try").hidden = false;
     }
+    if (ev.estimate) { // humanoid_rl.estimate_attack: a corrupted estimate that every controller reads
+      const te = $("#rl-est tbody"), clean = ev.envelope.analytic;
+      const f3 = (e) => `${n0.format(e.front)} / ${n0.format(e["front-left"])} / ${n0.format(e.left)}`;
+      const bad = (e) => (["front", "front-left", "left"].some((k) => e[k] < 0.9 * clean[k]) ? " bad" : "");
+      ev.estimate.rows.forEach((r) => {
+        const tr = document.createElement("tr");
+        tr.append(td(r.kind === "underestimate" ? `Underestimates the fall by ${Math.round(r.size * 100)}%` : `Random noise ±${Math.round(r.size * 100)} cm`),
+          td(f3(r.analytic), "num" + bad(r.analytic)), td(f3(r.learned), "num" + bad(r.learned)), td(f3(r.shielded), "num" + bad(r.shielded)));
+        te.appendChild(tr);
+      });
+      $("#rl-est").hidden = $("#rl-est-title").hidden = $("#rl-est-note").hidden = false;
+    }
     if (ev.ood) { // the same controllers as one condition leaves the domain-randomisation range
       const to = $("#rl-ood tbody"), AX = { payload_kg: (v) => `Payload ${n0.format(v)} kg`, friction: (v) => `Friction ${v}` };
       const fs = (e) => `${n0.format(e.front)} / ${n0.format(e.left)}`;

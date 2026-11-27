@@ -135,7 +135,7 @@ def _ticks(latency_s: float) -> int:
 
 def recover(impulse: float, direction_deg: float, robot: Humanoid = Humanoid(), cond: Conditions = Conditions(),
             record: bool = False, horizon_s: float = 5.0, stepper=None, on_touchdown=None, hip=None,
-            explain_slip: bool = True) -> Recovery:
+            explain_slip: bool = True, estimate_error=None) -> Recovery:
     """Simulate a CoM impulse (N·s) and the capture-point stepping controller.
 
     The robot starts in double support; the push lands on the CoM. The controller:
@@ -201,6 +201,8 @@ def recover(impulse: float, direction_deg: float, robot: Humanoid = Humanoid(), 
         # Until the delay has elapsed the controller still sees the robot standing still (pre-push state).
         seen = history[-1 - latency_steps] if len(history) > latency_steps else pre_push
         est = e_n * seen - cop_sum if latency_steps else seen
+        if estimate_error is not None:  # a faulty or attacked state estimate: every controller reads this one
+            est = est + np.asarray(estimate_error(est - stance), dtype=float)
         half_w = support_half_w if double_support else robot.foot_half_width
         lo, hi = foot_box(stance, half_w)
         if planned is not None and double_support:
@@ -219,7 +221,7 @@ def recover(impulse: float, direction_deg: float, robot: Humanoid = Humanoid(), 
             # slip if the same shove would have been recovered on a floor with ample grip.
             if cond.friction < GRIPPY and explain_slip:
                 grippy = recover(impulse, direction_deg, robot, replace(cond, friction=GRIPPY), horizon_s=horizon_s,
-                                 stepper=stepper, hip=hip, explain_slip=False)  # (reports no touchdowns)
+                                 stepper=stepper, hip=hip, explain_slip=False, estimate_error=estimate_error)
                 if not grippy.recovered:  # the cause comes first; the event (steps, time) is this run's slip
                     rec.reason = f"{grippy.reason}: the foot slipped first, {t:.2f} s after the shove; ample grip would not have saved it"
             break
