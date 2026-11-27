@@ -103,7 +103,7 @@ decisions), but sparse survive-or-fall reward is simply a weak signal for where 
 **Why reward alone fails here: the target is tiny.** Taking one fixed footstep on every recovery, from a
 grid over the whole 55 cm reach (1,517 candidate footsteps), only 2.7% of them save a 37 N·s shove from
 the front (40% of the analytic limit), 0.9% save one at 70%, 2.0% a side shove at 90%, and 0.3% a diagonal
-shove at 70%. That is a target about 9 cm across. The policy explores with Gaussian noise of about 22 cm
+shove at 70% (`breakpoint.humanoid_rl.footstep_basin`). That is a target about 9 cm across. The policy explores with Gaussian noise of about 22 cm
 around wherever it currently steps, starting in place, and a fall says nothing about which way the target
 lies, so the survive-or-fall signal almost never points anywhere. A dense reward on where the capture point
 ends up should point the way, but in the run above it did not help either. A teacher does help: it

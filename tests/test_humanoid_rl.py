@@ -193,3 +193,10 @@ def test_saved_evaluation_records_how_the_policy_was_trained(tmp_path):
     save_eval({}, [{"iteration": 1, "shove_scale": 0.5}], tmp_path / "b.json")
     assert json.loads((tmp_path / "a.json").read_text())["method"] == "imitation"
     assert json.loads((tmp_path / "b.json").read_text())["method"] == "rl"
+
+
+def test_footstep_basin_is_small_but_nonempty():
+    from breakpoint.humanoid_rl import footstep_basin
+
+    b = footstep_basin("front", 0.4, grid=21)
+    assert 0 < b["saving"] < 0.1 * b["footsteps"]

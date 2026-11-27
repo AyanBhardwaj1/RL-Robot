@@ -554,3 +554,14 @@ def ood_sweep(policy: StepPolicy, robot: Humanoid = Humanoid(), directions=("fro
             rows.append(row)
         out[axis] = rows
     return out
+
+
+def footstep_basin(direction: str, fraction: float, robot: Humanoid = Humanoid(), grid: int = 45) -> dict:
+    """How many fixed footsteps (stance-relative, on a grid over the leg's reach) recover a shove of `fraction`
+    of the analytic controller's breaking point: the size of the target a learner has to find."""
+    deg = DIRECTIONS[direction]
+    imp = breaking_point(deg, robot) * fraction
+    g = np.linspace(-robot.max_step, robot.max_step, grid)
+    pts = [np.array([x, y]) for x in g for y in g if math.hypot(x, y) <= robot.max_step]
+    ok = sum(recover(imp, deg, robot, stepper=lambda o, v=v: v - o[8:10], explain_slip=False).recovered for v in pts)
+    return {"direction": direction, "impulse": imp, "footsteps": len(pts), "saving": int(ok), "share": ok / len(pts)}
