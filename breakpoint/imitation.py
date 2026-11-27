@@ -20,7 +20,8 @@ Here the analytic capture-point controller is the expert:
 
 * **Audit-driven data** (optional, ``focus``): a share of every DAgger round's shoves is aimed at a weak spot
   the audit found (a heavy load with near-limit front and rear shoves), the imitation-learning version of
-  Breakpoint's hunt-then-harden loop.
+  Breakpoint's hunt-then-harden loop. With ``holes`` (from ``humanoid_rl.hole_scan``) the aimed shoves go to
+  the shove sizes and directions where an earlier policy fell below its own envelope instead.
 
 The result is audited exactly like the RL policies: envelopes and paired job odds against the expert.
 """
@@ -61,6 +62,16 @@ def _focus_shoves(rng: np.random.Generator, n: int, robot: Humanoid, payload=(15
     return out
 
 
+def _hole_shoves(rng: np.random.Generator, n: int, holes: dict) -> list[tuple[float, float, Conditions]]:
+    """Shoves aimed at the holes a hole scan found ({direction: [[lo, hi], ...]}), 2 N·s either side, no load."""
+    spots = [(d, lo, hi) for d, iv in holes.items() for lo, hi in iv]
+    out = []
+    for _ in range(n):
+        d, lo, hi = spots[int(rng.integers(len(spots)))]
+        out.append((float(rng.uniform(max(0.5, lo - 2.0), hi + 2.0)), float(DIRECTIONS[d] + rng.uniform(-5, 5)), Conditions()))
+    return out
+
+
 def collect(policy: StepPolicy | None, shoves, robot: Humanoid) -> tuple[np.ndarray, np.ndarray]:
     """States visited and the expert's footstep there. With a policy, the policy acts (DAgger); else the expert."""
     xs, ys = [], []
@@ -98,7 +109,7 @@ def perturbed(policy: StepPolicy, xs: np.ndarray, eps: float, rng: np.random.Gen
 
 
 def train(episodes: int = 600, dagger_rounds: int = 3, seed: int = 0, robot: Humanoid = Humanoid(), log=print,
-          hidden: int = 64, adv_eps: float = 0.0, focus: float = 0.0) -> tuple:
+          hidden: int = 64, adv_eps: float = 0.0, focus: float = 0.0, holes: dict | None = None) -> tuple:
     rng = np.random.default_rng(seed)
     policy = StepPolicy(seed=seed, hidden=hidden, mode="scratch")
     xs, ys = collect(None, _shoves(rng, episodes, robot), robot)
@@ -106,7 +117,8 @@ def train(episodes: int = 600, dagger_rounds: int = 3, seed: int = 0, robot: Hum
     log(f"  behaviour cloning: {len(xs)} expert states, mse {history[-1]['mse']:.4f}")
     for r in range(1, dagger_rounds + 1):
         n_focus = int(episodes // 2 * focus)  # audit-driven: part of each round aimed at the weak spot
-        shoves = _shoves(rng, episodes // 2 - n_focus, robot) + _focus_shoves(rng, n_focus, robot)
+        aim = _hole_shoves(rng, n_focus, holes) if holes else _focus_shoves(rng, n_focus, robot)
+        shoves = _shoves(rng, episodes // 2 - n_focus, robot) + aim
         nx, ny = collect(policy, shoves, robot)  # the policy acts; the expert labels
         xs, ys = np.concatenate([xs, nx]), np.concatenate([ys, ny])
         if adv_eps > 0:  # the same states seen through an attacker's or a bad sensor's eyes, same expert labels

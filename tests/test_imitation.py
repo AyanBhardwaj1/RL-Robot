@@ -56,3 +56,12 @@ def test_focus_shoves_target_heavy_loads_front_and_rear():
     assert all(15.0 <= c.payload_kg <= 30.0 for _, _, c in sh)
     assert all(min(abs(d - 180.0), abs(d)) <= 10.0 + 1e-9 for _, d, _ in sh)
     assert all(i > 0 for i, _, _ in sh)
+
+
+def test_hole_shoves_land_in_and_around_the_holes():
+    from breakpoint.humanoid import DIRECTIONS
+    from breakpoint.imitation import _hole_shoves
+
+    sh = _hole_shoves(np.random.default_rng(0), 20, {"rear": [[30.5, 36.0]]})
+    assert all(28.5 <= i <= 38.0 for i, _, _ in sh)
+    assert all(abs(d - DIRECTIONS["rear"]) <= 5 for _, d, _ in sh)
