@@ -326,11 +326,13 @@ is enough for a protective stop or a controlled-fall behaviour (hazard H1/H6's m
 
 ## Next
 
+- Retrain the learned stepper on the delayed, estimated state the analytic controller sees (it now reads
+  the true current centre-of-mass state), then repeat every learned-versus-analytic comparison.
+- Search for holes in learned policies directly (dense grids near the envelope, or a falsification search),
+  since neither bisection nor a coarse grid can certify a non-monotonic success set.
 - A pendulum-on-wheels model for two-wheeled self-balancing robots.
 - Arm motion during a task (a moving centre of mass), not just a static reach, and the lean-back a real
   controller uses to carry a load far out.
 - Chunking with the policy's own inference-time distribution (measured, not a constant).
-- DAgger with noisy and adversarial observations in the data (adversarial training), to see whether the
-  learned stepper can be hardened, not just shielded.
 - A student policy with a short observation history that estimates lag and payload online (as rapid motor
   adaptation does), distilled from a teacher that is told them.
