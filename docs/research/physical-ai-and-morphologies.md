@@ -319,7 +319,11 @@ stepper, after a review and more seeds. Only a full re-audit after every round s
 Adding adversarial training to that round-4 recipe (`--adv-eps 0.02`) made it the most attack-robust policy
 of the session (80 / 62 / 44 N·s under the 2 cm input attack, against 25 / 36 / 37), with 0 saved / 1 lost on
 jobs, but brought back three small holes (rear 25.5–28, side 41.5–42, front 84–84.5) and the 30 kg weakness
-(69 of 136). Each new objective has to join the accumulated loop rather than be bolted on after it.
+(69 of 136). A fifth round, accumulating those holes too and keeping the adversarial training, was worse on
+almost everything: 12 job shifts lost (p < 0.001), three holes, a fall with a 40 kg load and no shove at all,
+and the front attack limit back to 25 N·s. More rounds and more objectives are not monotone progress; round
+4 (no adversarial training) remains the best candidate, and the loop needs a rule for keeping the best
+policy so far, as the quadruped lab's hardening loop already has.
 **Under estimate errors the learned stepper is the fragile one**: a 10% underestimate or 2 cm of noise takes
 its first fall from 78 to around 20 N·s, while the analytic controller barely moves. **Here the shield
 helps**: falling back to the analytic step restores most of the 10% case (90 / 58 / 38) and some of the
